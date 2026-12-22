@@ -15,6 +15,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>('places')
   const [result, setResult] = useState('')
   const [running, setRunning] = useState(false)
+  const [scoped, setScoped] = useState(false)
 
   async function runComparison() {
     setRunning(true)
@@ -43,8 +44,8 @@ export function App() {
       <div className="layout">
         <div className="scene">
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
-          <SightView sceneRef={scene.sceneRef} ready={scene.ready} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} />
+          <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} />
         </div>
         <aside className="sidebar">
           <nav className="panel-nav" aria-label="Map tools">

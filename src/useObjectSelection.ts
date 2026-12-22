@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type Layer from '@arcgis/core/layers/Layer.js'
 import SceneLayerView from '@arcgis/core/views/layers/SceneLayerView.js'
 import GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js'
@@ -9,11 +9,13 @@ type Attribute = { name: string; label: string; value: string }
 type Selection = { title: string; attributes: Attribute[]; loading: boolean; error: string }
 type Identity = { layer: Layer; objectId: number | string }
 
-export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean) {
+export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean) {
   const selected = useRef<Identity | null>(null)
   const shotRef = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [selectionError, setSelectionError] = useState('')
+  const scopedRef = useRef(scoped)
+  useLayoutEffect(() => { scopedRef.current = scoped }, [scoped])
 
   useEffect(() => {
     const scene = sceneRef.current
@@ -30,20 +32,19 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       setSelection(null)
     }
 
-    const select = async (event: HTMLArcgisSceneElement['arcgisViewClick']) => {
-      if (event.detail.button !== 0) return
+    const select = async (point: { x: number; y: number }) => {
       const requestRevision = ++revision
       controller?.abort()
       controller = new AbortController()
       const { signal } = controller
       setSelectionError('')
       try {
-        const result = await scene.hitTest({ x: event.detail.x, y: event.detail.y }, { excludeLabels: true })
+        const result = await scene.hitTest(point, { excludeLabels: true })
         if (!active || revision !== requestRevision) return
         const hit = nearestObjectHit(result)
         const surface = nearestSurfacePoint([result.ground, ...result.results])
         if (!shotRef.current) throw new Error('The shot effect is unavailable.')
-        await playShot(shotRef.current, event.detail, surface !== null, signal)
+        await playShot(shotRef.current, point, surface !== null, signal)
         if (!active || revision !== requestRevision) return
         if (!hit) {
           clear()
@@ -95,8 +96,16 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         }
       }
     }
-    const click = (event: HTMLArcgisSceneElement['arcgisViewClick']) => { void select(event) }
+    const click = (event: HTMLArcgisSceneElement['arcgisViewClick']) => {
+      if (!scopedRef.current && event.detail.button === 0) void select({ x: event.detail.x, y: event.detail.y })
+    }
+    const fire = (event: PointerEvent) => {
+      if (scopedRef.current && document.pointerLockElement === scene && event.button === 0) {
+        void select({ x: scene.clientWidth / 2, y: scene.clientHeight / 2 })
+      }
+    }
     scene.addEventListener('arcgisViewClick', click)
+    document.addEventListener('pointerdown', fire, true)
     return () => {
       active = false
       revision++
@@ -104,6 +113,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       highlight?.remove()
       selected.current = null
       scene.removeEventListener('arcgisViewClick', click)
+      document.removeEventListener('pointerdown', fire, true)
     }
   }, [sceneRef, ready])
 

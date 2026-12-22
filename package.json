@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "trees:extract": "node scripts/trees.mjs",
     "build:prototype": "vite build",
-    "test": "node --import tsx --test src/comparison.test.ts src/navigation.test.ts src/treeSampling.test.ts src/surfaceHit.test.ts server/buildingsProxy.test.ts scripts/relief/relief.test.mjs",
+    "test": "node --import tsx --test src/comparison.test.ts src/navigation.test.ts src/treeSampling.test.ts src/surfaceHit.test.ts src/sightAim.test.ts server/buildingsProxy.test.ts scripts/relief/relief.test.mjs",
     "relief:fetch": "node scripts/relief/fetch.mjs && node scripts/relief/fetch.mjs --res 0.5",
     "relief:tiles": "node scripts/relief/tiles.mjs --res 0.5 --styles night",
     "relief:photo-maps": "node scripts/relief/live-maps.mjs",

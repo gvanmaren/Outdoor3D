@@ -18,13 +18,14 @@ type Props = {
   sceneRef: RefObject<HTMLArcgisSceneElement | null>
   ready: boolean
   terrainState: TerrainState
+  scoped: boolean
 }
 
 const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
-export function SceneReadout({ sceneRef, ready, terrainState }: Props) {
-  const { selection, selectionError, shotRef } = useObjectSelection(sceneRef, ready)
+export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
+  const { selection, selectionError, shotRef } = useObjectSelection(sceneRef, ready, scoped)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
   const [pointer, setPointer] = useState<PointerInfo | null>(null)
@@ -82,14 +83,15 @@ export function SceneReadout({ sceneRef, ready, terrainState }: Props) {
       timer = undefined
       if (!active || !scene || objectSelected) return
       setCamera({ altitude: scene.camera.position.z ?? null, heading: scene.camera.heading })
-      if (!cursor.current) {
+      const target = scoped ? { x: scene.clientWidth / 2, y: scene.clientHeight / 2 } : cursor.current
+      if (!target) {
         setPointer(null)
         return
       }
       const requestRevision = revision
       picking = true
       try {
-        const result = await scene.hitTest(cursor.current, { excludeLabels: true })
+        const result = await scene.hitTest(target, { excludeLabels: true })
         if (!active || revision !== requestRevision) return
         setSurfaceError('')
         updatePointer(nearestSurfacePoint([result.ground, ...result.results]))
@@ -139,7 +141,7 @@ export function SceneReadout({ sceneRef, ready, terrainState }: Props) {
       scene.removeEventListener('arcgisViewPointerMove', move)
       scene.removeEventListener('arcgisViewPointerLeave', leave)
     }
-  }, [sceneRef, ready, terrainState, objectSelected])
+  }, [sceneRef, ready, terrainState, objectSelected, scoped])
 
   const readout = selection ? (
       <section className="scene-readout scene-readout-selected" aria-label="Selected object attributes" aria-live="polite">

@@ -24,6 +24,7 @@ p { line-height: 1.45; }
 .sight-lens::before { width: 100%; height: 1px; }
 .sight-lens::after { width: 1px; height: 100%; }
 .sight-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border-radius: 50%; background: #eab466; box-shadow: 0 0 2px #000; }
+.sight-magnification { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 3px 8px; border-radius: 4px; background: rgba(2, 5, 9, .7); color: #eab466; font: 600 14px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .sight-status { position: absolute; right: 14px; top: 14px; padding: 6px 10px; border-radius: 6px; background: rgba(13, 18, 25, .9); color: #e8edf2; font-size: 12px; pointer-events: none; }
 .sight-error { color: #efca91; max-width: calc(100% - 80px); }
 .shot-effect { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
