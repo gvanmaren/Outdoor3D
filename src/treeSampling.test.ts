@@ -31,3 +31,14 @@ test('spreads tile arrivals over stable incremental subsets', () => {
   assert.ok(second.length > first.length && second.length < ids.length)
   assert.ok(first.every(id => second.includes(id)))
 })
+
+test('uses the original tree identifier for thinning and returns hosted object IDs', () => {
+  const center = { longitude: 0, latitude: 0 }
+  const points = [
+    { id: 101, samplingId: 16, longitude: 0, latitude: 2000 / 111132 },
+    { id: 102, samplingId: 2, longitude: 0, latitude: 2000 / 111132 },
+  ]
+  assert.deepEqual(visibleTreeIds(points, center), [101])
+  const expected = points.filter(point => treeRevealFraction(point.samplingId) < 0.5).map(point => point.id)
+  assert.deepEqual(visibleTreeIds(points.map(point => ({ ...point, latitude: 0 })), center, 0.5), expected)
+})

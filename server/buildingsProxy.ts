@@ -2,9 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { once } from 'node:events'
 
 const TOKEN_URL = 'https://www.arcgis.com/sharing/rest/oauth2/token'
-const SCENE_URL = 'https://tiles.arcgis.com/tiles/oPre3pOfRfefL8y0/arcgis/rest/services/swissbuildings3D/SceneServer'
-
-type Settings = { clientId?: string; clientSecret?: string }
+type Settings = { sceneUrl: string; clientId?: string; clientSecret?: string }
 type Fetch = typeof fetch
 class BuildingServiceError extends Error {}
 
@@ -100,7 +98,7 @@ export function createBuildingsProxy(settings: Settings, request: Fetch = fetch)
     }
 
     try {
-      const upstream = await fetchScene(`${SCENE_URL}${resource.pathname}${resource.search}`, `${referrerUrl.origin}/`)
+      const upstream = await fetchScene(`${settings.sceneUrl}${resource.pathname}${resource.search}`, `${referrerUrl.origin}/`)
       const headers: Record<string, string> = { 'cache-control': 'no-store' }
       const contentType = upstream.headers.get('content-type')
       if (contentType) headers['content-type'] = contentType

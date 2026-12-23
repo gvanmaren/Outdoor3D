@@ -1,0 +1,68 @@
+Firn winter relief - full-resolution GeoTIFF
+
+{
+  "output": "D:\\GitHub\\firn_esri\\exports\\relief_winter_maxres.tif",
+  "bytes": 1634414299,
+  "dimensions": [
+    33024,
+    30208
+  ],
+  "crs": "EPSG:3857",
+  "pixel_size_projected_metres": 1.194328566955879,
+  "approx_ground_pixel_size_metres_at_46_61N": 0.8204567754125242,
+  "bounds_projected": [
+    865878.6564144753,
+    5860579.832681033,
+    905320.1630096262,
+    5896658.110031636
+  ],
+  "bounds_wgs84": [
+    7.778320312499988,
+    46.49839225859761,
+    8.13262939453124,
+    46.721034661295676
+  ],
+  "source_tiles": 15222,
+  "source_zoom": 17,
+  "verified_rgba_pixels": 997588992,
+  "alpha_pixels": {
+    "transparent": 11872110,
+    "partially_transparent": 262715764,
+    "opaque": 723001118
+  },
+  "overview_factors": [
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+  ],
+  "elapsed_seconds": 235
+}
+
+This is the styled winter imagery only, not an elevation raster or a scene screenshot.
+All highest-resolution source tiles are mosaicked without cropping, reprojection or resampling.
+Decoded source RGB and alpha values are preserved exactly using lossless DEFLATE compression.
+The original tiles are lossy WebP; this export does not recover detail previously lost.
+Band order: Red, Green, Blue, Alpha (unassociated transparency). No NoData value is assigned.
+Use an RGB renderer with bands 1/2/3 and no contrast stretch to preserve the intended styling.
+Band 4 and its recognized alpha mask preserve both transparent and faded boundaries.
+Georeferencing and projection are embedded; no world file is needed.
+Pixel size in projected Web Mercator metres differs from physical ground pixel size.
+
+ArcGIS Online publishing (not performed by this export):
+Content > New item > Imagery layer > Tiled imagery layer > One Mosaicked Image > Raster Dataset.
+Upload the GeoTIFF and follow the publishing prompts. Imagery publishing privileges are required.
+Hosting and processing can incur ArcGIS Online credit charges.
+Alternatively, add the raster in ArcGIS Pro and publish a web tile layer or create a .tpkx
+for upload as a hosted tile layer. Choose PNG32 tiles to retain boundary transparency;
+a JPEG-only tile cache cannot preserve transparency.
+
+Official publishing reference:
+https://developers.arcgis.com/documentation/portal-and-data-services/data-services/tutorials/tools/create-tiled-imagery/
+https://developers.arcgis.com/documentation/portal-and-data-services/data-services/workflows/create-map-tile-service-for-app/
+
+Source attribution used by the app: (c) swisstopo. Custom Firn relief styling.
+Refer to the original data provider's terms for redistribution.

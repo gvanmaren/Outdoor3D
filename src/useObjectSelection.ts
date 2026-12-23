@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type Layer from '@arcgis/core/layers/Layer.js'
 import SceneLayerView from '@arcgis/core/views/layers/SceneLayerView.js'
 import GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js'
+import FeatureLayerView from '@arcgis/core/views/layers/FeatureLayerView.js'
 import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
 import { playShot } from './shotEffect'
+import { PLACE_NAMES_LAYER_ID } from './placeNames'
 
 type Attribute = { name: string; label: string; value: string }
 type Selection = { title: string; attributes: Attribute[]; loading: boolean; error: string }
@@ -14,6 +16,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
   const shotRef = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [selectionError, setSelectionError] = useState('')
+  const clearSelection = useRef<() => void>(() => {})
   const scopedRef = useRef(scoped)
   useLayoutEffect(() => { scopedRef.current = scoped }, [scoped])
 
@@ -31,6 +34,12 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       selected.current = null
       setSelection(null)
     }
+    clearSelection.current = () => {
+      revision++
+      controller?.abort()
+      clear()
+      setSelectionError('')
+    }
 
     const select = async (point: { x: number; y: number }) => {
       const requestRevision = ++revision
@@ -39,7 +48,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       const { signal } = controller
       setSelectionError('')
       try {
-        const result = await scene.hitTest(point, { excludeLabels: true })
+        const result = await scene.hitTest(point, { excludeLabels: true, exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [] })
         if (!active || revision !== requestRevision) return
         const hit = nearestObjectHit(result)
         const surface = nearestSurfacePoint([result.ground, ...result.results])
@@ -66,7 +75,8 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         setSelection({ title, attributes: [], loading: true, error: '' })
         const layerView = await scene.whenLayerView(layer)
         if (!active || revision !== requestRevision) return
-        if (!(layerView instanceof SceneLayerView) && !(layerView instanceof GeoJSONLayerView)) {
+        if (!(layerView instanceof SceneLayerView) && !(layerView instanceof GeoJSONLayerView) &&
+            !(layerView instanceof FeatureLayerView)) {
           throw new Error('Attribute selection is not supported for this layer type.')
         }
         highlight = layerView.highlight(graphic)
@@ -112,10 +122,11 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       controller?.abort()
       highlight?.remove()
       selected.current = null
+      clearSelection.current = () => {}
       scene.removeEventListener('arcgisViewClick', click)
       document.removeEventListener('pointerdown', fire, true)
     }
   }, [sceneRef, ready])
 
-  return { selection, selectionError, shotRef }
+  return { selection, selectionError, shotRef, clearSelection }
 }

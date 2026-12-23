@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { PLACES } from './places'
 import { SceneReadout } from './SceneReadout'
 import { SightView } from './SightView'
+import { TouringPanel } from './TouringPanel'
 import { errorMessage, useScene, type LayerKey } from './useScene'
 
 type Panel = 'places' | 'layers' | 'diagnostics'
 const layerLabels: { key: LayerKey; label: string }[] = [
-  { key: 'buildings', label: 'Swiss 3D buildings (hosted)' },
-  { key: 'trees', label: 'Local trees' },
+  { key: 'placeNames', label: 'Place names' },
+  { key: 'buildings', label: '3D buildings (hosted)' },
+  { key: 'trees', label: 'Trees (hosted)' },
 ]
 
 export function App() {
@@ -16,6 +18,7 @@ export function App() {
   const [result, setResult] = useState('')
   const [running, setRunning] = useState(false)
   const [scoped, setScoped] = useState(false)
+  const [developmentOpen, setDevelopmentOpen] = useState(false)
 
   async function runComparison() {
     setRunning(true)
@@ -42,12 +45,38 @@ export function App() {
         </div>
       </header>
       <div className="layout">
+        <TouringPanel
+          layers={layerLabels}
+          visibility={scene.visibility}
+          statuses={scene.statuses}
+          setLayerVisibility={scene.setLayerVisibility}
+          slopeVisible={scene.slopeVisible}
+          slopeOpacity={scene.slopeOpacity}
+          slopeError={scene.slopeError}
+          setSlopeVisibility={scene.setSlopeVisibility}
+          changeSlopeOpacity={scene.changeSlopeOpacity}
+          brightness={scene.brightness}
+          brightnessError={scene.brightnessError}
+          ready={scene.ready}
+          setSceneBrightness={scene.setSceneBrightness}
+        />
         <div className="scene">
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
           <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} />
         </div>
-        <aside className="sidebar">
+        <aside className={`sidebar development-panel${developmentOpen ? '' : ' is-collapsed'}`} aria-label="Development tools">
+          <button
+            type="button"
+            className="development-toggle"
+            aria-expanded={developmentOpen}
+            aria-controls="development-content"
+            aria-label={developmentOpen ? 'Hide development tools' : 'Show development tools'}
+            onClick={() => setDevelopmentOpen(!developmentOpen)}
+          >
+            {developmentOpen ? 'Development tools ×' : <span aria-hidden="true">⚙</span>}
+          </button>
+          <div id="development-content" hidden={!developmentOpen}>
           <nav className="panel-nav" aria-label="Map tools">
             {(['places', 'layers', 'diagnostics'] as const).map((item) => (
               <button key={item} type="button" aria-pressed={panel === item} onClick={() => setPanel(item)}>
@@ -74,7 +103,7 @@ export function App() {
             {panel === 'layers' && (
               <section aria-labelledby="layers-heading">
                 <h2 id="layers-heading">Map layers</h2>
-                <p>Winter relief and swisstopo hillshade over Esri World Elevation.</p>
+                <p>Winter relief and Esri World Hillshade over Esri World Elevation.</p>
                 <div className="layer-list">
                   {layerLabels.map(({ key, label }) => (
                     <div className="layer" key={key}>
@@ -100,6 +129,7 @@ export function App() {
                 <h2 id="diagnostics-heading">Compatibility diagnostics</h2>
                 <dl>
                   <dt>Scene</dt><dd>{scene.statuses.scene}</dd>
+                  <dt>Esri World Hillshade</dt><dd>{scene.statuses.hillshade}</dd>
                   <dt>Winter relief</dt><dd>{scene.statuses.relief}</dd>
                   <dt>Esri World Elevation</dt><dd>{scene.statuses.terrain}</dd>
                 </dl>
@@ -110,6 +140,7 @@ export function App() {
               </section>
             )}
             <p className="credit">Data © swisstopo · SAC · ArcGIS Maps SDK for JavaScript</p>
+          </div>
           </div>
         </aside>
       </div>

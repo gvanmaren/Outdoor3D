@@ -9,7 +9,40 @@ h2 { font-size: 1.1rem; margin: 0 0 10px; }
 h3 { font-size: 1rem; margin: 24px 0 10px; }
 p { line-height: 1.45; }
 .app-header p { color: #efca91; font-size: .85rem; margin: 4px 0 0; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 370px; flex: 1; min-height: 0; }
+.layout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.touring-panel { width: 300px; min-height: 0; background: #101923; border-right: 1px solid #344655; display: flex; flex-direction: column; }
+.touring-panel.is-collapsed { width: 52px; }
+.touring-header { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.touring-brand { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.touring-brand-name { color: #e8edf2; font-size: 17px; font-weight: 700; }
+.touring-brand-subtitle { color: #a7b3c1; font-size: 12px; }
+.panel-toggle { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #bdced9; font-size: 22px; line-height: 1; }
+.panel-toggle:hover { background: rgba(255, 255, 255, .08); color: white; }
+.collapsed-toggle { margin: 10px; font-size: 18px; }
+.touring-tabs { display: flex; gap: 2px; margin: 0 10px; padding: 3px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
+.touring-tabs button { flex: 1; min-width: 0; padding: 8px 3px; border: 0; border-radius: 6px; background: transparent; color: #a7b3c1; font-size: 13px; }
+.touring-tabs button:hover { color: white; }
+.touring-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, .12); color: white; font-weight: 600; }
+.touring-content { flex: 1; min-height: 0; overflow-y: auto; }
+.touring-layers { padding: 6px 14px 14px; }
+.touring-layer-group { padding: 12px 0; border-bottom: 1px solid #344655; }
+.touring-layer-group h3 { margin: 0 0 8px; color: #a7b3c1; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.touring-layer-toggle { display: flex; align-items: center; gap: 10px; padding: 6px 2px; color: #d6dde5; font-size: 13px; cursor: pointer; }
+.touring-layer-toggle > span:first-child { flex: 1; }
+.touring-layer-toggle input { position: absolute; opacity: 0; }
+.touring-switch { position: relative; flex: none; width: 32px; height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .18); }
+.touring-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: transform 150ms ease; }
+.touring-layer-toggle input:checked + .touring-switch { background: #79c5ed; }
+.touring-layer-toggle input:checked + .touring-switch::after { transform: translateX(14px); }
+.touring-layer-toggle input:focus-visible + .touring-switch { outline: 3px solid #83caff; outline-offset: 2px; }
+.touring-layer-status { margin: 2px 2px 6px; color: #efca91; font-size: 12px; overflow-wrap: anywhere; }
+.touring-slope-detail { padding: 4px 2px 8px; color: #d6dde5; font-size: 12px; }
+.touring-slope-detail p:not(.touring-layer-status) { color: #a7b3c1; margin: 6px 0; }
+.touring-slope-legend { display: flex; gap: 5px; margin-bottom: 10px; }
+.touring-slope-legend > div { flex: 1; min-width: 0; font-size: 10px; white-space: nowrap; }
+.touring-slope-legend span { display: block; height: 7px; margin-bottom: 4px; }
+.touring-brightness { padding: 10px 2px 0; color: #d6dde5; font-size: 13px; }
+.touring-brightness p:not(.touring-layer-status) { margin: 4px 0; color: #a7b3c1; font-size: 12px; }
 .scene { position: relative; min-width: 0; min-height: 300px; }
 .scene-map { position: absolute; inset: 0; }
 .sight-overlay { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; container-type: size; }
@@ -55,6 +88,9 @@ p { line-height: 1.45; }
 .readout-grid dd { color: #c9d2dc; margin: 0; text-align: right; }
 .scene-readout .readout-error { color: #efca91; font-size: 11px; margin: 6px 0 0; overflow-wrap: anywhere; }
 .scene-readout-selected { width: 320px; max-height: calc(100% - 50px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; }
+.readout-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.readout-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #e8edf2; font-size: 24px; line-height: 1; }
+.readout-close:hover { background: rgba(255, 255, 255, .12); }
 .readout-object-title { font-size: 14px; margin: 6px 0; overflow-wrap: anywhere; }
 .readout-hint { color: #a7b3c1; font-size: 11px; margin: 6px 0 10px; }
 .scene-readout .attribute-grid { margin: 0; font-size: 12px; }
@@ -64,6 +100,11 @@ p { line-height: 1.45; }
 arcgis-scene { display: block; width: 100%; height: 100%; }
 arcgis-daylight { max-width: calc(100vw - 70px); }
 .sidebar { overflow: auto; background: #192936; }
+.development-panel { width: 370px; border-left: 1px solid #344655; }
+.development-panel.is-collapsed { width: 52px; }
+.development-toggle { width: 100%; min-height: 52px; padding: 12px; border: 0; border-bottom: 1px solid #344655; background: transparent; color: #d7e5ed; text-align: left; }
+.development-toggle:hover { background: rgba(255, 255, 255, .06); }
+.development-panel.is-collapsed .development-toggle { text-align: center; font-size: 20px; }
 .panel-nav { display: flex; border-bottom: 1px solid #344655; }
 button { font: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid #83caff; outline-offset: 2px; }
@@ -90,6 +131,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; line-he
 @media (max-width: 760px) {
   .app { height: auto; }
   .layout { display: flex; flex-direction: column; flex: none; }
+  .touring-panel, .touring-panel.is-collapsed, .development-panel, .development-panel.is-collapsed { width: auto; }
+  .touring-panel { min-height: 160px; border-right: 0; border-bottom: 1px solid #344655; }
+  .touring-panel.is-collapsed { min-height: 0; }
+  .development-panel { border-left: 0; }
   .scene { height: 55dvh; }
   .sidebar { overflow: visible; }
 }

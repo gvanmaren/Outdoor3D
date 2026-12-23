@@ -1,4 +1,4 @@
-export type TreePoint = { id: number; longitude: number; latitude: number }
+export type TreePoint = { id: number; samplingId?: number; longitude: number; latitude: number }
 export type TreeCenter = { longitude: number; latitude: number }
 
 export const TREE_RADIUS = 3000
@@ -22,8 +22,12 @@ export function treeRevealFraction(id: number): number {
   return (Math.imul(id ^ (id >>> 13), 0x9e3779b1) >>> 0) / 0x100000000
 }
 
-export function visibleTreeIds(points: TreePoint[], center: TreeCenter): number[] {
+export function visibleTreeIds(points: TreePoint[], center: TreeCenter, reveal = 1): number[] {
   return points
-    .filter(point => treeDistance(point, center) <= treeVisibilityRadius(point.id))
+    .filter(point => {
+      const samplingId = point.samplingId ?? point.id
+      return treeDistance(point, center) <= treeVisibilityRadius(samplingId) &&
+        (reveal === 1 || treeRevealFraction(samplingId) < reveal)
+    })
     .map(point => point.id)
 }

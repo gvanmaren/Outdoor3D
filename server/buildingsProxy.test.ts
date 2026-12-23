@@ -3,6 +3,9 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { createBuildingsProxy } from './buildingsProxy'
+import { resolveBuildingSource } from '../src/buildingSource'
+
+const sceneUrl = 'https://tiles.arcgis.com/tiles/example/arcgis/rest/services/buildings/SceneServer'
 
 async function serve(settings: Parameters<typeof createBuildingsProxy>[0], mock: typeof fetch) {
   const handler = createBuildingsProxy(settings, mock)
@@ -29,7 +32,7 @@ test('proxies only local requests and keeps credentials and tokens server-side',
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer test-token')
     return Response.json({ layerType: '3DObject' })
   }
-  const server = await serve({ clientId: 'test-id', clientSecret: 'test-secret' }, mock)
+  const server = await serve({ sceneUrl, clientId: 'test-id', clientSecret: 'test-secret' }, mock)
   try {
     const headers = { referer: `${server.origin}/` }
     const responses = await Promise.all([
@@ -62,7 +65,7 @@ test('refreshes a rejected cached token once and reports persistent ArcGIS error
     if (requests === 1 || requests === 3) return Response.json({ layerType: '3DObject' })
     return Response.json({ error: { code: 498, message: 'token-sensitive' } })
   }
-  const server = await serve({ clientId: 'test-id', clientSecret: 'test-secret' }, mock)
+  const server = await serve({ sceneUrl, clientId: 'test-id', clientSecret: 'test-secret' }, mock)
   try {
     const load = () => fetch(`${server.origin}/layers/0?f=json`, { headers: { referer: `${server.origin}/` } })
     assert.equal((await load()).status, 200)
@@ -82,8 +85,8 @@ test('refreshes a rejected cached token once and reports persistent ArcGIS error
 
 test('reports missing or rejected credentials without exposing their values', async () => {
   const mock: typeof fetch = async () => Response.json({ error: { message: 'test-secret' } }, { status: 401 })
-  const server = await serve({ clientId: 'test-id', clientSecret: 'test-secret' }, mock)
-  const missing = await serve({}, mock)
+  const server = await serve({ sceneUrl, clientId: 'test-id', clientSecret: 'test-secret' }, mock)
+  const missing = await serve({ sceneUrl }, mock)
   try {
     const response = await fetch(`${server.origin}/layers/0`, { headers: { referer: `${server.origin}/` } })
     assert.equal(response.status, 502)
@@ -93,5 +96,37 @@ test('reports missing or rejected credentials without exposing their values', as
   } finally {
     await server.close()
     await missing.close()
+  }
+})
+
+test('routes a changed configured service and layer number to that upstream', async () => {
+  const configured = resolveBuildingSource('https://services3.arcgis.com/example/arcgis/rest/services/Other/SceneServer/layers/7')
+  assert.equal(configured.proxyLayerPath, '/arcgis/rest/services/buildings/SceneServer/layers/7')
+  let upstream = ''
+  const mock: typeof fetch = async (input) => {
+    if (String(input).includes('/oauth2/token')) return Response.json({ access_token: 'test-token', expires_in: 3600 })
+    upstream = String(input)
+    return Response.json({ layerType: '3DObject' })
+  }
+  const server = await serve({ sceneUrl: configured.sceneUrl, clientId: 'test-id', clientSecret: 'test-secret' }, mock)
+  try {
+    const response = await fetch(`${server.origin}/layers/7/nodepages/1?f=json`, { headers: { referer: `${server.origin}/` } })
+    assert.equal(response.status, 200)
+    assert.equal(upstream, 'https://services3.arcgis.com/example/arcgis/rest/services/Other/SceneServer/layers/7/nodepages/1?f=json')
+  } finally {
+    await server.close()
+  }
+})
+
+test('rejects building URLs that could send the app token outside supported ArcGIS Online hosts', () => {
+  for (const url of [
+    'https://example.com/arcgis/rest/services/Other/SceneServer/layers/0',
+    'http://tiles.arcgis.com/tiles/example/SceneServer/layers/0',
+    'https://tiles.arcgis.com.evil.example/tiles/example/SceneServer/layers/0',
+    'https://user@tiles.arcgis.com/tiles/example/SceneServer/layers/0',
+    'https://tiles.arcgis.com/tiles/example/SceneServer/layers/0?token=secret',
+    'https://tiles.arcgis.com/tiles/example/SceneServer',
+  ]) {
+    assert.throws(() => resolveBuildingSource(url), /Building layer URL/)
   }
 })

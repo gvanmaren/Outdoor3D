@@ -5,6 +5,7 @@ import SpatialReference from '@arcgis/core/geometry/SpatialReference.js'
 import { projectExecute, projectIsLoaded, projectLoad } from '@arcgis/core/geometry/operators/projectOperator.js'
 import type { TerrainState } from './useScene'
 import { nearestSurfacePoint } from './surfaceHit'
+import { PLACE_NAMES_LAYER_ID } from './placeNames'
 import { useObjectSelection } from './useObjectSelection'
 
 type PointerInfo = {
@@ -25,7 +26,7 @@ const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
 export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
-  const { selection, selectionError, shotRef } = useObjectSelection(sceneRef, ready, scoped)
+  const { selection, selectionError, shotRef, clearSelection } = useObjectSelection(sceneRef, ready, scoped)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
   const [pointer, setPointer] = useState<PointerInfo | null>(null)
@@ -91,7 +92,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
       const requestRevision = revision
       picking = true
       try {
-        const result = await scene.hitTest(target, { excludeLabels: true })
+        const result = await scene.hitTest(target, { excludeLabels: true, exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [] })
         if (!active || revision !== requestRevision) return
         setSurfaceError('')
         updatePointer(nearestSurfacePoint([result.ground, ...result.results]))
@@ -145,9 +146,12 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
 
   const readout = selection ? (
       <section className="scene-readout scene-readout-selected" aria-label="Selected object attributes" aria-live="polite">
-        <span className="readout-label">Selected object</span>
+        <div className="readout-header">
+          <span className="readout-label">Selected object</span>
+          <button type="button" className="readout-close" aria-label="Close selected object attributes" onClick={() => clearSelection.current()}>×</button>
+        </div>
         <h2 className="readout-object-title">{selection.title}</h2>
-        <p className="readout-hint">Click this object again or click empty map to deselect.</p>
+        <p className="readout-hint">Close this panel, click this object again or click empty map to deselect.</p>
         {selection.loading && <p className="readout-hint" role="status">Loading attributes…</p>}
         {selection.error && <p className="readout-error" role="alert">{selection.error}</p>}
         {!selection.loading && !selection.error && selection.attributes.length === 0 && <p className="readout-hint">No attributes available.</p>}

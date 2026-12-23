@@ -11,29 +11,35 @@ import Point from '@arcgis/core/geometry/Point.js'
 import ElevationLayer from '@arcgis/core/layers/ElevationLayer.js'
 import type Layer from '@arcgis/core/layers/Layer.js'
 import SceneLayer from '@arcgis/core/layers/SceneLayer.js'
-import WebTileLayer from '@arcgis/core/layers/WebTileLayer.js'
-import TileInfo from '@arcgis/core/layers/support/TileInfo.js'
+import TileLayer from '@arcgis/core/layers/TileLayer.js'
 import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js'
 import MeshSymbol3D from '@arcgis/core/symbols/MeshSymbol3D.js'
 import SnowyWeather from '@arcgis/core/views/3d/environment/SnowyWeather.js'
+import { resolveBuildingSource } from './buildingSource'
+import { createImageryLayer } from './imagery'
+import { layerConfig } from './layerConfig'
 import { isNavigationAbort } from './navigation'
-import { RELIEF_EXTENT, SurroundVeil } from './surround'
+import { createPlaceNames } from './placeNames'
+import { SlopeOverlay } from './slopeOverlay'
+import { SurroundVeil } from './surround'
 import { createTrees } from './trees'
 
 const WORLD_TERRAIN = 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer'
-const BUILDINGS = '/arcgis/rest/services/swissbuildings3D/SceneServer/layers/0'
+const WORLD_HILLSHADE = 'https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer'
 
-export type LayerKey = 'buildings' | 'trees'
-type StatusKey = 'scene' | 'relief' | 'terrain' | LayerKey
+export type LayerKey = 'buildings' | 'trees' | 'placeNames'
+type StatusKey = 'scene' | 'hillshade' | 'relief' | 'terrain' | LayerKey
 export type TerrainState = 'pending' | 'ready' | 'failed'
 type Place = { longitude: number; latitude: number }
 
 const initialStatus: Record<StatusKey, string> = {
   scene: 'Starting',
+  hillshade: 'Loading Esri World Hillshade',
   relief: 'Waiting for scene',
   terrain: 'Loading Esri World Elevation',
   buildings: 'Checking tiles',
   trees: 'Waiting for scene',
+  placeNames: 'Waiting for scene',
 }
 
 export function errorMessage(error: unknown): string {
@@ -46,14 +52,19 @@ export function useScene() {
   const elevation = useRef<ElevationLayer | null>(null)
   const terrainState = useRef<TerrainState>('pending')
   const layers = useRef<Partial<Record<LayerKey, Layer>>>({})
+  const slopeLayer = useRef<SlopeOverlay | null>(null)
   const [statuses, setStatuses] = useState(initialStatus)
   const [ready, setReady] = useState(false)
   const [navigationError, setNavigationError] = useState('')
-  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false })
+  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true })
   const [underground, setUnderground] = useState(false)
-  const [brightness, setBrightness] = useState(100)
+  const [brightness, setBrightness] = useState(120)
   const [brightnessError, setBrightnessError] = useState('')
+  const [slopeVisible, setSlopeVisible] = useState(false)
+  const [slopeOpacity, setSlopeOpacity] = useState(65)
+  const [slopeError, setSlopeError] = useState('')
   const visibilityRef = useRef(visibility)
+  const brightnessRef = useRef(brightness)
 
   useEffect(() => {
     if (!container.current) return
@@ -75,20 +86,15 @@ export function useScene() {
     const daylight = document.createElement('arcgis-daylight')
     lighting.appendChild(daylight)
     scene.append(zoom, home, lighting)
-    const hillshade = new WebTileLayer({
-      urlTemplate: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissalti3d-reliefschattierung/default/current/3857/{level}/{col}/{row}.png',
-      tileInfo: TileInfo.create({ numLODs: 17 }),
-      copyright: 'swisstopo',
-    })
-    const reliefTiles = TileInfo.create({ numLODs: 18 })
-    reliefTiles.lods = reliefTiles.lods.filter((lod) => lod.level >= 8)
-    const relief = new WebTileLayer({
-      urlTemplate: `${location.origin}/tiles/relief-winter/{level}/{col}/{row}.webp`,
-      tileInfo: reliefTiles,
-      fullExtent: RELIEF_EXTENT,
-      copyright: 'swisstopo',
-    })
+    const hillshade = new TileLayer({ url: WORLD_HILLSHADE })
+    const relief = createImageryLayer(layerConfig.imagery, location.origin)
     const map = new ArcGISMap({ basemap: new Basemap({ baseLayers: [hillshade, new SurroundVeil(), relief] }) })
+    void hillshade.load().then(() => {
+      update('hillshade', 'Esri World Hillshade layer initialized.')
+    }).catch((error: unknown) => update('hillshade', `Unavailable: ${errorMessage(error)}`))
+    void relief.load().then(() => {
+      update('relief', `${layerConfig.imagery.active === 'hosted' ? 'Hosted' : 'Local'} layer initialized; visual alignment and actual tile responses require verification.`)
+    }).catch((error: unknown) => update('relief', `Unavailable: ${errorMessage(error)}`))
     scene.map = map
     scene.camera = new Camera({ position: { longitude: 7.955, latitude: 46.5, z: 10000 }, heading: 0, tilt: 45 })
     container.current.appendChild(scene)
@@ -99,22 +105,29 @@ export function useScene() {
         precipitation: 0,
         snowCover: 'disabled',
       })
+      setSceneBrightness(brightnessRef.current)
       setReady(true)
       update('scene', 'Ready — see terrain status for ground elevation.')
-      update('relief', 'Layer initialized; visual alignment and actual tile responses require verification.')
+      const buildingPath = resolveBuildingSource(layerConfig.buildings.url).proxyLayerPath
       const buildings = new SceneLayer({
-        url: `${location.origin}${BUILDINGS}`,
-        title: 'Swiss 3D buildings',
+        url: `${location.origin}${buildingPath}`,
+        title: '3D buildings',
         visible: visibilityRef.current.buildings,
         popupEnabled: false,
         outFields: ['*'],
-        copyright: '© swisstopo',
+        copyright: layerConfig.buildings.copyright,
       })
       const trees = createTrees(scene.view, visibilityRef.current.trees, message => update('trees', message))
-      layers.current = { buildings, trees }
-      map.addMany([buildings, trees])
+      const placeNames = createPlaceNames(visibilityRef.current.placeNames)
+      const slope = new SlopeOverlay(message => { if (active) setSlopeError(message) })
+      slopeLayer.current = slope
+      layers.current = { buildings, trees, placeNames }
+      map.addMany([slope, buildings, trees, placeNames])
+      void placeNames.load().then(() => scene.view.whenLayerView(placeNames)).then(() => {
+        update('placeNames', 'Local swisstopo names and curated places initialized.')
+      }).catch((error: unknown) => update('placeNames', `Unavailable: ${errorMessage(error)}`))
       void (async () => {
-        const response = await fetch(`${BUILDINGS}?f=json`)
+        const response = await fetch(`${buildingPath}?f=json`)
         if (!response.ok) {
           const value: unknown = await response.json()
           const detail = typeof value === 'object' && value !== null && 'error' in value && typeof value.error === 'string'
@@ -123,32 +136,35 @@ export function useScene() {
         }
         await buildings.load()
         if (!active) return
-        if (!buildings.fields.some(field => field.name === 'DACH')) {
-          throw new Error('The building layer is missing its roof attribute.')
+        let stylingStatus = 'using service styling'
+        if (layerConfig.buildings.styling === 'swiss') {
+          const originalRenderer = buildings.renderer
+          if (buildings.fields.some(field => field.name === 'DACH') &&
+              originalRenderer?.type === 'simple' && originalRenderer.symbol?.type === 'mesh-3d') {
+            buildings.renderer = new UniqueValueRenderer({
+              field: 'DACH',
+              defaultSymbol: originalRenderer.symbol.clone(),
+              uniqueValueInfos: [{
+                value: 0,
+                label: 'Building body',
+                symbol: new MeshSymbol3D({
+                  symbolLayers: [{ type: 'fill', material: { color: '#65452f', colorMixMode: 'replace' } }],
+                }),
+              }, {
+                value: 1,
+                label: 'Roof',
+                symbol: new MeshSymbol3D({
+                  symbolLayers: [{ type: 'fill', material: { color: '#b0bbc5', colorMixMode: 'replace' } }],
+                }),
+              }],
+            })
+            stylingStatus = 'with dark timber walls and muted snow-colored roofs'
+          } else {
+            stylingStatus = 'using service styling; Swiss styling requires a DACH field and a simple mesh renderer'
+          }
         }
-        const originalRenderer = buildings.renderer
-        if (originalRenderer?.type !== 'simple' || originalRenderer.symbol?.type !== 'mesh-3d') {
-          throw new Error('The building layer has an unexpected renderer; building coloring was not applied.')
-        }
-        buildings.renderer = new UniqueValueRenderer({
-          field: 'DACH',
-          defaultSymbol: originalRenderer.symbol.clone(),
-          uniqueValueInfos: [{
-            value: 0,
-            label: 'Building body',
-            symbol: new MeshSymbol3D({
-              symbolLayers: [{ type: 'fill', material: { color: '#65452f', colorMixMode: 'replace' } }],
-            }),
-          }, {
-            value: 1,
-            label: 'Roof',
-            symbol: new MeshSymbol3D({
-              symbolLayers: [{ type: 'fill', material: { color: '#b0bbc5', colorMixMode: 'replace' } }],
-            }),
-          }],
-        })
         await scene.view.whenLayerView(buildings)
-        update('buildings', 'Swiss 3D object scene layer initialized with dark timber walls and muted snow-colored roofs. Terrain alignment remains unverified.')
+        update('buildings', `3D object scene layer initialized ${stylingStatus}. Terrain alignment remains unverified.`)
       })().catch((error: unknown) => update('buildings', `Unavailable: ${errorMessage(error)}`))
     }).catch((error: unknown) => update('scene', `Unavailable: ${errorMessage(error)}`))
 
@@ -171,6 +187,7 @@ export function useScene() {
       elevation.current = null
       terrainState.current = 'pending'
       layers.current = {}
+      slopeLayer.current = null
       scene.remove()
     }
   }, [])
@@ -190,6 +207,19 @@ export function useScene() {
     setUnderground(enabled)
   }
 
+  function setSlopeVisibility(visible: boolean) {
+    if (!slopeLayer.current) return
+    slopeLayer.current.visible = visible
+    if (visible) setSlopeError('')
+    setSlopeVisible(visible)
+  }
+
+  function changeSlopeOpacity(value: number) {
+    if (!slopeLayer.current) return
+    slopeLayer.current.opacity = value / 100
+    setSlopeOpacity(value)
+  }
+
   function setSceneBrightness(value: number) {
     const canvas = sceneRef.current?.view?.container?.querySelector('canvas')
     if (!canvas) {
@@ -197,6 +227,7 @@ export function useScene() {
       return
     }
     canvas.style.filter = value === 100 ? '' : `brightness(${value}%)`
+    brightnessRef.current = value
     setBrightness(value)
     setBrightnessError('')
   }
@@ -219,5 +250,5 @@ export function useScene() {
     }
   }
 
-  return { container, sceneRef, elevation, terrainState, statuses, ready, visibility, setLayerVisibility, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError }
+  return { container, sceneRef, elevation, terrainState, statuses, ready, visibility, setLayerVisibility, slopeVisible, slopeOpacity, slopeError, setSlopeVisibility, changeSlopeOpacity, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError }
 }

@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createBuildingsProxy } from './server/buildingsProxy.ts'
+import { BUILDINGS_PROXY_PATH, resolveBuildingSource } from './src/buildingSource.ts'
+import { layerConfig } from './src/layerConfig.ts'
 
 const publicDir = fileURLToPath(new URL('./public', import.meta.url))
 
@@ -16,7 +18,8 @@ export default defineConfig(({ mode }) => {
       {
         name: 'local-buildings-proxy',
         configureServer(server) {
-          server.middlewares.use('/arcgis/rest/services/swissbuildings3D/SceneServer', createBuildingsProxy({
+          server.middlewares.use(BUILDINGS_PROXY_PATH, createBuildingsProxy({
+            sceneUrl: resolveBuildingSource(layerConfig.buildings.url).sceneUrl,
             clientId: env.ARCGIS_CLIENT_ID,
             clientSecret: env.ARCGIS_CLIENT_SECRET,
           }))
