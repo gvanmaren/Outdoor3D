@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "trees:extract": "node scripts/trees.mjs",
     "build:prototype": "vite build",
-    "test": "node --import tsx --test src/comparison.test.ts src/imagery.test.ts src/navigation.test.ts src/placeNames.test.ts src/slopeOverlay.test.ts src/treeSampling.test.ts src/treeSource.test.ts src/surfaceHit.test.ts src/sightAim.test.ts server/buildingsProxy.test.ts scripts/relief/relief.test.mjs",
+    "test": "node --import tsx --test src/surround.test.ts src/imagery.test.ts src/navigation.test.ts src/placeNames.test.ts src/slopeOverlay.test.ts src/treeSampling.test.ts src/treeSource.test.ts src/surfaceHit.test.ts src/sightAim.test.ts server/buildingsProxy.test.ts scripts/relief/relief.test.mjs",
     "relief:fetch": "node scripts/relief/fetch.mjs && node scripts/relief/fetch.mjs --res 0.5",
     "relief:tiles": "node scripts/relief/tiles.mjs --res 0.5 --styles night",
     "relief:photo-maps": "node scripts/relief/live-maps.mjs",
@@ -18,7 +18,6 @@
     "@arcgis/core": "^5.2.13",
     "@arcgis/map-components": "^5.2.13",
     "@esri/calcite-components": "^5.2.2",
-    "cesium": "^1.148.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

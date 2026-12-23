@@ -3,7 +3,7 @@ import { PLACES } from './places'
 import { SceneReadout } from './SceneReadout'
 import { SightView } from './SightView'
 import { TouringPanel } from './TouringPanel'
-import { errorMessage, useScene, type LayerKey } from './useScene'
+import { useScene, type LayerKey } from './useScene'
 
 type Panel = 'places' | 'layers' | 'diagnostics'
 const layerLabels: { key: LayerKey; label: string }[] = [
@@ -15,26 +15,8 @@ const layerLabels: { key: LayerKey; label: string }[] = [
 export function App() {
   const scene = useScene()
   const [panel, setPanel] = useState<Panel>('places')
-  const [result, setResult] = useState('')
-  const [running, setRunning] = useState(false)
   const [scoped, setScoped] = useState(false)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
-
-  async function runComparison() {
-    setRunning(true)
-    setResult('Sampling the original Cesium terrain…')
-    try {
-      const { runTerrainComparison } = await import('./terrainComparison')
-      setResult(await runTerrainComparison(() => ({
-        elevation: scene.elevation.current,
-        state: scene.terrainState.current,
-      })))
-    } catch (error) {
-      setResult(`Sampling failed: ${errorMessage(error)}. No missing heights were replaced with zero.`)
-    } finally {
-      setRunning(false)
-    }
-  }
 
   return (
     <main className="app">
@@ -133,13 +115,9 @@ export function App() {
                   <dt>Winter relief</dt><dd>{scene.statuses.relief}</dd>
                   <dt>Esri World Elevation</dt><dd>{scene.statuses.terrain}</dd>
                 </dl>
-                <h3>Terrain comparison</h3>
-                <p>Compare Swiss terrain with Esri World Elevation using SAC route data. Vertical references and accuracy have not been verified.</p>
-                <button className="primary-button" type="button" onClick={() => void runComparison()} disabled={running}>{running ? 'Sampling…' : 'Run comparison'}</button>
-                {result && <pre role="status">{result}</pre>}
               </section>
             )}
-            <p className="credit">Data © swisstopo · SAC · ArcGIS Maps SDK for JavaScript</p>
+            <p className="credit">Data © swisstopo · ArcGIS Maps SDK for JavaScript</p>
           </div>
           </div>
         </aside>

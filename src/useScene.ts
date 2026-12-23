@@ -49,7 +49,6 @@ export function errorMessage(error: unknown): string {
 export function useScene() {
   const container = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLArcgisSceneElement | null>(null)
-  const elevation = useRef<ElevationLayer | null>(null)
   const terrainState = useRef<TerrainState>('pending')
   const layers = useRef<Partial<Record<LayerKey, Layer>>>({})
   const slopeLayer = useRef<SlopeOverlay | null>(null)
@@ -171,7 +170,6 @@ export function useScene() {
     const terrain = new ElevationLayer({ url: WORLD_TERRAIN })
     void terrain.load().then(() => {
       if (!active) return
-      elevation.current = terrain
       terrainState.current = 'ready'
       map.ground.layers.add(terrain)
       update('terrain', 'Esri World Elevation layer loaded; verify terrain alignment and vertical references.')
@@ -184,7 +182,6 @@ export function useScene() {
     return () => {
       active = false
       sceneRef.current = null
-      elevation.current = null
       terrainState.current = 'pending'
       layers.current = {}
       slopeLayer.current = null
@@ -250,5 +247,5 @@ export function useScene() {
     }
   }
 
-  return { container, sceneRef, elevation, terrainState, statuses, ready, visibility, setLayerVisibility, slopeVisible, slopeOpacity, slopeError, setSlopeVisibility, changeSlopeOpacity, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError }
+  return { container, sceneRef, terrainState, statuses, ready, visibility, setLayerVisibility, slopeVisible, slopeOpacity, slopeError, setSlopeVisibility, changeSlopeOpacity, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError }
 }

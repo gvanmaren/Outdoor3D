@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173/. Vite fails to start if port 5173 is already in use instead of choosing another port. Use **Places** to navigate to a named location, and the map's zoom and home controls to change or reset the view. Open **Daylight and shadows** on the map to turn shadows on or off and adjust the simulated sunlight. Use **Layers** to toggle the hosted buildings and trees. **Diagnostics** retains the compatibility checks and **Run comparison** compares the original Cesium swisstopo terrain with Esri World Elevation. Run `npm run typecheck` and `npm test` for targeted checks. `npm run build:prototype` builds this app, not the original application.
+Open http://127.0.0.1:5173/. Vite fails to start if port 5173 is already in use instead of choosing another port. Use **Places** to navigate to a named location, and the map's zoom and home controls to change or reset the view. Open **Daylight and shadows** on the map to turn shadows on or off and adjust the simulated sunlight. Use **Layers** to toggle the hosted buildings and trees. **Diagnostics** shows layer initialization status. Run `npm run typecheck` and `npm test` for targeted checks. `npm run build:prototype` builds this app, not the original application.
 
 The left touring panel opens on **Routes**. **Places**, **Routes**, and **Snow** are empty for now. **Layers** contains a slope-steepness overlay in Avalanche terrain, empty Lifts & railways and Base map groups, plus Display switches for place names, hosted buildings and trees. Display switches stay in sync with the Layers controls in the separate collapsible **Development tools** panel on the right; layer status details remain available there.
 
@@ -44,7 +44,7 @@ The native ArcGIS symbols require network access, not a separate sign-in. Spruce
 
 The proxy retries a rejected cached token once. If **Layers** shows error 498 or 499 after refresh, check the OAuth app's allowed referrers against the exact Vite origin (including port) and verify access to the Swiss building service.
 
-The building layer uses Esri's [3D Buildings Switzerland](https://www.arcgis.com/home/item.html?id=a714a2ca145446b79d97aaa7b895ff95) scene service, based on swissBUILDINGS3D 3.0. Building bodies (`DACH = 0`) use a dark timber-brown color inspired by Grindelwald chalets; separate roofs (`DACH = 1`) use a muted blue-grey snow color. Other attribute values retain the service's original symbol. These are stylized approximations, not the actual colors or materials of each building. Its item states that an eligible ArcGIS account is required. The former local and remote integrated-mesh building layers are not displayed, because they render in front of terrain.
+The building layer uses Esri's [3D Buildings Switzerland](https://www.arcgis.com/home/item.html?id=a714a2ca145446b79d97aaa7b895ff95) scene service, based on swissBUILDINGS3D 3.0. Its swisstopo attribution appears in the Display group when buildings are enabled. Building bodies (`DACH = 0`) use a dark timber-brown color inspired by Grindelwald chalets; separate roofs (`DACH = 1`) use a muted blue-grey snow color. Other attribute values retain the service's original symbol. These are stylized approximations, not the actual colors or materials of each building. Its item states that an eligible ArcGIS account is required. The former local and remote integrated-mesh building layers are not displayed, because they render in front of terrain.
 
 Native ArcGIS [snow cover](https://developers.arcgis.com/javascript/latest/references/core/views/3d/environment/SnowyWeather/) is disabled because it has no supported color or brightness control. The muted roof material approximates snow without the native surface-cover effect or a snow-depth simulation. Falling snow and cloud cover remain off; terrain, tree materials and overall brightness are unchanged.
 
@@ -61,9 +61,9 @@ The local Vite server keeps the credentials and access token server-side and pro
 
 Set `buildings.url` in `src/layerConfig.ts` to the desired ArcGIS Online 3D object SceneServer layer URL, including `/layers/<number>`, and restart Vite so both the app and proxy use the new source. The proxy accepts HTTPS URLs on `tiles.arcgis.com`, `services.arcgis.com`, or `services<number>.arcgis.com` only, without credentials or query parameters. The configured app credentials must be authorized for that service. Set `buildings.copyright` to the appropriate attribution. Set `buildings.styling` to `service` to retain the selected service's renderer; `swiss` applies the existing roof/wall colors only when the layer has a `DACH` field and a compatible mesh renderer, otherwise the app reports that it retained the service styling. Other scene layer types and servers are not supported by this configuration.
 
-The scene and layer lifecycle is in `src/useScene.ts`, the workspace UI in `src/App.tsx`, named places in `src/places.ts`, and the on-demand terrain comparison in `src/terrainComparison.ts`. The next development priority is routes and elevation profiles; these are not yet app features. The diagnostic samples a short route segment only to compare terrain sources.
+The scene and layer lifecycle is in `src/useScene.ts`, the workspace UI in `src/App.tsx`, and named places in `src/places.ts`. Routes and elevation profiles are not yet app features.
 
-The `public` directory is ignored by Git because it contains copied generated assets, including backup winter relief, SAC route data, and Cesium worker assets. Preserve the assets needed by those features when moving this prototype, or copy them from the original project's `public` directory.
+The `public` directory is ignored by Git because it contains copied generated assets, including backup winter relief. Preserve the assets needed by optional local imagery when moving this prototype, or copy them from the original project's `public` directory.
 
 The global scene uses Web Mercator (WKID 102100, latest WKID 3857); camera and sampling positions are supplied as WGS 84 longitude and latitude (WKID 4326). Esri World Elevation reports orthometric heights in metres; its vertical reference has not been reconciled with the swisstopo terrain or 3D tiles.
 
@@ -77,7 +77,7 @@ The configuration is bundled into the browser application: do not put credential
 
 ## Generate winter relief tiles
 
-The prototype includes Firn's offline relief-generation scripts. Generation is separate from application startup and does not use Cesium. It downloads swisstopo elevation and land-cover data and writes Web Mercator tiles to `public/tiles/relief-winter`. These commands can overwrite existing relief tiles; back them up first if needed. The downloads and rendering require substantial disk space and memory.
+The prototype includes Firn's offline relief-generation scripts. Generation is separate from application startup. It downloads swisstopo elevation and land-cover data and writes Web Mercator tiles to `public/tiles/relief-winter`. These commands can overwrite existing relief tiles; back them up first if needed. The downloads and rendering require substantial disk space and memory.
 
 ```powershell
 npm run relief:fetch
@@ -102,14 +102,8 @@ These are observations from the local prototype, not guarantees about other envi
 | --- | --- |
 | Winter relief | The hosted raster layer is configured above Esri World Hillshade and a dark surrounding fade. Its visual alignment and tile coverage require verification. The original local tiles remain available as a configured backup. |
 | Esri World Elevation | The layer loaded, and its elevation tile requests succeeded. Terrain alignment and vertical references remain unverified. |
-| Original terrain | The `ElevationLayer` request to the original Cesium terrain endpoint returned HTTP 403 when ArcGIS requested `?f=json`. The original source remains in use for the Cesium comparison baseline. |
 | Buildings | The previous local and remote 3D Tiles used an integrated mesh and rendered in front of terrain. The hosted 3D object scene layer loaded with local app credentials. In a Grindelwald check, buildings appeared above terrain and disappeared when temporarily moved 1,000 m below it; visual alignment and feature parity remain unverified. |
 | Trees | The SDK rejected the original GLBs' required GPU instancing extension. A hosted point scene layer renders with native 3D vegetation symbols; availability and performance depend on the service and view. |
-| Comparison | Both sources sampled successfully. In one run, 17 points had an absolute elevation difference of 0.80 m mean and 1.65 m maximum; the sampled area and vertical references are insufficient to establish accuracy or equivalence. |
-
-For a reproducible baseline, the comparison samples Interlaken, First, Eiger, Jungfrau and the first segment of the first SAC route. Points use the original point measurement's finest available terrain and 10 m nine-point Horn stencil; the route uses level 16 and the original 10 m five-point profile stencil. Missing heights fail the calculation instead of being replaced by zero. The output includes the full baseline route segment. Resolution and vertical references must be verified before interpreting differences.
-
-One local Cesium run returned 567.8 m at Interlaken, 2169.0 m at First, 3966.9 m at Eiger and 4158.4 m at Jungfrau. The sampled SAC route segment contained 13 profile points over approximately 123 m. These are comparison baselines, not accuracy guarantees.
 
 Access, licensing and attribution requirements for any future ArcGIS service or deployment remain undecided. Do not commit credentials or expose confidential tokens.
 

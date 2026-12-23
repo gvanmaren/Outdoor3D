@@ -125,8 +125,6 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 dl { margin: 0 0 20px; font-size: .85rem; }
 dt { font-weight: 700; margin-top: 12px; }
 dd { color: #bed0da; margin: 3px 0 0; overflow-wrap: anywhere; }
-.primary-button { padding: 9px 14px; border: 1px solid #91cce9; border-radius: 4px; background: #285d78; color: white; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; line-height: 1.4; }
 .panel-content .credit { color: #a7bbc6; font-size: .75rem; margin-top: 28px; }
 @media (max-width: 760px) {
   .app { height: auto; }

@@ -40,8 +40,5 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    define: {
-      CESIUM_BASE_URL: JSON.stringify('/cesium'),
-    },
   }
 })

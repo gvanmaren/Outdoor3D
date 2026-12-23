@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { layerConfig } from './layerConfig'
 import type { LayerKey } from './useScene'
 
 const tabs = ['Places', 'Routes', 'Snow', 'Layers'] as const
@@ -136,6 +137,9 @@ export function TouringPanel({
                           />
                           <span className="touring-switch" aria-hidden="true" />
                         </label>
+                        {key === 'buildings' && visibility.buildings && (
+                          <p className="touring-layer-status">3D buildings: {layerConfig.buildings.copyright}</p>
+                        )}
                         {(statuses[key].toLowerCase().includes('unavailable') ||
                           (key === 'trees' && visibility.trees && statuses.trees.startsWith('Zoom in'))) && (
                           <p className="touring-layer-status" role="status">{statuses[key]}</p>
