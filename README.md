@@ -1,13 +1,13 @@
-# Firn ArcGIS development app
+# Outdoor3D ArcGIS development app
 
-This is a separate, development-only ArcGIS app foundation. The original Firn application remains in `D:\GitHub\firn`. This app is not suitable for route planning or avalanche decisions.
+This is a separate, development-only ArcGIS app foundation. The original Firn application remains in `D:\GitHub\firn`. This Outdoor3D app is not suitable for route planning or avalanche decisions.
 
 ## Run
 
 With Node.js and npm installed:
 
 ```powershell
-cd D:\GitHub\firn_esri
+cd D:\GitHub\Outdoor3D
 npm install
 npm run dev
 ```
@@ -18,7 +18,7 @@ The left touring panel opens on **Routes**. **Places**, **Routes**, and **Snow**
 
 The slope overlay uses swisstopo's public `ch.swisstopo.hangneigung-ueber_30` WMTS imagery and the original app's legend and opacity control. It covers the service's limited geographic area and requires network access. The original app's aspect and SLF critical-slope views are not implemented here. Neither this prototype nor the overlay is intended for avalanche decisions.
 
-**Place names** uses the original app's locally extracted swisstopo vector-tile names and curated towns and touring hubs. The snapshot covers the Jungfrau region, not the whole world. Summit and pass heights come from the extracted data rather than scene terrain; data age, coverage, and vertical references may differ. River and lake lines are represented by point labels rather than curved text. The names data is bundled locally; ArcGIS fonts and other map services may still require network access. To update the snapshot, regenerate `public/data/names.json` in the original app using its `scripts/fetch-names.mjs` workflow and copy it to `src/assets/swisstopo-names.json`, subject to swisstopo's terms and attribution.
+**Place names** uses the original app's locally extracted swisstopo vector-tile names and curated towns and touring hubs. The snapshot covers the Jungfrau region, not the whole world. Summit and pass heights come from the extracted data rather than scene terrain; data age, coverage, and vertical references may differ. River and lake lines are represented by point labels rather than curved text, and labels behind terrain are hidden. The names data is bundled locally; ArcGIS fonts and other map services may still require network access. To update the snapshot, regenerate `public/data/names.json` in the original app using its `scripts/fetch-names.mjs` workflow and copy it to `src/assets/swisstopo-names.json`, subject to swisstopo's terms and attribution.
 
 In **Layers**, enable **Underground inspection** to allow navigation below the surface and make the ground translucent. Disable it to restore normal terrain opacity and navigation; use the map's Home control to return above ground.
 
@@ -40,26 +40,13 @@ The source is configured in `src/layerConfig.ts` as `trees.url`. It must be an a
 
 The native ArcGIS symbols require network access, not a separate sign-in. Spruce and larch use Norway spruce and European larch from Esri's public [3D Vegetation - Realistic Adult Spring beta](https://www.arcgis.com/home/item.html?id=5dd5accbcd5d470483f34d033ced26a7); broadleaf trees use Esri's Generic Dead Tree with a muted brown-grey tint as a leafless approximation. These are visual approximations, not verified species. Esri may change the beta style.
 
-## Hosted buildings for local development
+## Hosted buildings
 
-The proxy retries a rejected cached token once. If **Layers** shows error 498 or 499 after refresh, check the OAuth app's allowed referrers against the exact Vite origin (including port) and verify access to the Swiss building service.
-
-The building layer uses Esri's [3D Buildings Switzerland](https://www.arcgis.com/home/item.html?id=a714a2ca145446b79d97aaa7b895ff95) scene service, based on swissBUILDINGS3D 3.0. Its swisstopo attribution appears in the Display group when buildings are enabled. Building bodies (`DACH = 0`) use a dark timber-brown color inspired by Grindelwald chalets; separate roofs (`DACH = 1`) use a muted blue-grey snow color. Other attribute values retain the service's original symbol. These are stylized approximations, not the actual colors or materials of each building. Its item states that an eligible ArcGIS account is required. The former local and remote integrated-mesh building layers are not displayed, because they render in front of terrain.
+The building layer uses the anonymously accessible [Swiss buildings Firn web scene service](https://services6.arcgis.com/oQnbmhWcCuy4gMUa/arcgis/rest/services/Swiss__buildings_firn_wm/SceneServer). It loads directly in the browser, so this app does not require ArcGIS sign-in, OAuth credentials, or a local service proxy. The roof field is matched case-insensitively (`Dach` in the current service): building bodies (0) use a dark timber-brown color and roofs (1) use a muted blue-grey snow color; other values retain the service's original symbol. These are stylized approximations, not actual building materials. Building attribution appears in the Display group when buildings are enabled. The former local and remote integrated-mesh building layers are not displayed, because they render in front of terrain.
 
 Native ArcGIS [snow cover](https://developers.arcgis.com/javascript/latest/references/core/views/3d/environment/SnowyWeather/) is disabled because it has no supported color or brightness control. The muted roof material approximates snow without the native surface-cover effect or a snow-depth simulation. Falling snow and cloud cover remain off; terrain, tree materials and overall brightness are unchanged.
 
-Create `.env.local` in this project folder with your ArcGIS OAuth app credentials:
-
-```text
-ARCGIS_CLIENT_ID="your-client-id"
-ARCGIS_CLIENT_SECRET="your-client-secret"
-```
-
-Keep this file private; it is ignored by Git. Never put the secret in client code or share it in chat. Restart Vite after configuring it. If the credentials use referrer restrictions, register `http://127.0.0.1:5173` as an allowed referrer.
-
-The local Vite server keeps the credentials and access token server-side and proxies only the configured building service. It is for local development, not a production or public-facing backend. An appropriately secured deployment backend and service-access validation are still required. If the layer is unavailable, its status is shown in **Layers**; credential settings and access to the service may need verification.
-
-Set `buildings.url` in `src/layerConfig.ts` to the desired ArcGIS Online 3D object SceneServer layer URL, including `/layers/<number>`, and restart Vite so both the app and proxy use the new source. The proxy accepts HTTPS URLs on `tiles.arcgis.com`, `services.arcgis.com`, or `services<number>.arcgis.com` only, without credentials or query parameters. The configured app credentials must be authorized for that service. Set `buildings.copyright` to the appropriate attribution. Set `buildings.styling` to `service` to retain the selected service's renderer; `swiss` applies the existing roof/wall colors only when the layer has a `DACH` field and a compatible mesh renderer, otherwise the app reports that it retained the service styling. Other scene layer types and servers are not supported by this configuration.
+Set `buildings.url` in `src/layerConfig.ts` to an anonymously accessible ArcGIS 3D object SceneServer layer URL, including `/layers/<number>`. Requests go directly from the browser to the service, which must permit anonymous access and browser cross-origin requests. No credentials or proxy configuration are read by the app. Set `buildings.copyright` to the appropriate attribution. Set `buildings.styling` to `service` to use the service's renderer; `swiss` applies the custom roof/wall colors only when the layer has a `DACH` field and a compatible mesh renderer, otherwise the app reports that it retained the service styling.
 
 The scene and layer lifecycle is in `src/useScene.ts`, the workspace UI in `src/App.tsx`, and named places in `src/places.ts`. Routes and elevation profiles are not yet app features.
 
@@ -102,10 +89,10 @@ These are observations from the local prototype, not guarantees about other envi
 | --- | --- |
 | Winter relief | The hosted raster layer is configured above Esri World Hillshade and a dark surrounding fade. Its visual alignment and tile coverage require verification. The original local tiles remain available as a configured backup. |
 | Esri World Elevation | The layer loaded, and its elevation tile requests succeeded. Terrain alignment and vertical references remain unverified. |
-| Buildings | The previous local and remote 3D Tiles used an integrated mesh and rendered in front of terrain. The hosted 3D object scene layer loaded with local app credentials. In a Grindelwald check, buildings appeared above terrain and disappeared when temporarily moved 1,000 m below it; visual alignment and feature parity remain unverified. |
+| Buildings | The previous local and remote 3D Tiles used an integrated mesh and rendered in front of terrain. The hosted 3D object scene layer loads anonymously. In a Grindelwald check, buildings appeared above terrain and disappeared when temporarily moved 1,000 m below it; visual alignment and feature parity remain unverified. |
 | Trees | The SDK rejected the original GLBs' required GPU instancing extension. A hosted point scene layer renders with native 3D vegetation symbols; availability and performance depend on the service and view. |
 
-Access, licensing and attribution requirements for any future ArcGIS service or deployment remain undecided. Do not commit credentials or expose confidential tokens.
+Access, licensing and attribution requirements for any future ArcGIS service or deployment remain undecided. The current service and other public map services are accessed without app authentication.
 
 ## References
 

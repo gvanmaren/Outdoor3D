@@ -3,7 +3,7 @@ import FeatureLayer from '@arcgis/core/layers/FeatureLayer.js'
 import names from './assets/swisstopo-names.json'
 import { curatedNames } from './curatedNames'
 
-export const PLACE_NAMES_LAYER_ID = 'firn-place-names'
+export const PLACE_NAMES_LAYER_ID = 'outdoor3d-place-names'
 
 type NamePoint = {
   kind: string
@@ -88,6 +88,7 @@ export function createPlaceNames(visible: boolean): FeatureLayer {
         type: 'label-3d',
         symbolLayers: [{
           type: 'text',
+          occludedVisibility: { mode: 'hidden' },
           material: { color: '#f5f8fc' },
           halo: { color: '#101923', size: 1.5 },
           font: { family: 'sans-serif', weight: 'bold' },

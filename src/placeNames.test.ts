@@ -4,6 +4,15 @@ import { createArcadeExecutor, createArcadeProfile } from '@arcgis/core/arcade.j
 import Graphic from '@arcgis/core/Graphic.js'
 import { createPlaceNames, localPlaceNames } from './placeNames'
 
+test('place-name labels are hidden when occluded by terrain', () => {
+  const layer = createPlaceNames(true)
+  const labelSymbol = layer.labelingInfo?.[0]?.symbol
+  assert.ok(labelSymbol?.type === 'label-3d')
+  const textSymbol = labelSymbol.symbolLayers.getItemAt(0)
+  assert.ok(textSymbol?.type === 'text')
+  assert.equal(textSymbol.occludedVisibility?.mode, 'hidden')
+})
+
 test('local summit labels display source elevation under the name', async () => {
   const layer = createPlaceNames(true)
   const expression = layer.labelingInfo?.[0]?.labelExpressionInfo?.expression
