@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { layerConfig } from './layerConfig'
+import { PLACES } from './places'
 import type { LayerKey } from './useScene'
 
 const tabs = ['Places', 'Routes', 'Snow', 'Layers'] as const
@@ -22,24 +23,26 @@ export function TouringPanel({
   slopeError,
   setSlopeVisibility,
   changeSlopeOpacity,
-  brightness,
-  brightnessError,
   ready,
-  setSceneBrightness,
+  developerOpen,
+  onDeveloperToggle,
+  goToPlace,
+  navigationError,
 }: {
   layers: { key: LayerKey; label: string }[]
   visibility: Record<LayerKey, boolean>
-  statuses: Record<LayerKey, string>
+  statuses: Record<LayerKey | 'scene', string>
   setLayerVisibility: (key: LayerKey, visible: boolean) => void
   slopeVisible: boolean
   slopeOpacity: number
   slopeError: string
   setSlopeVisibility: (visible: boolean) => void
   changeSlopeOpacity: (value: number) => void
-  brightness: number
-  brightnessError: string
   ready: boolean
-  setSceneBrightness: (value: number) => void
+  developerOpen: boolean
+  onDeveloperToggle: (open: boolean) => void
+  goToPlace: (place: typeof PLACES[number]) => Promise<void>
+  navigationError: string
 }) {
   const [open, setOpen] = useState(true)
   const [tab, setTab] = useState<Tab>('Routes')
@@ -60,12 +63,11 @@ export function TouringPanel({
   }
 
   return (
-    <aside className={`touring-panel${open ? '' : ' is-collapsed'}`} aria-label="Touring panel">
+    <aside className={`touring-panel${open ? '' : ' is-collapsed'}${developerOpen ? ' is-development-open' : ''}`} aria-label="Touring panel">
       {open ? (
         <>
           <header className="touring-header">
             <div className="touring-brand">
-              <span className="touring-brand-name">Firn</span>
               <span className="touring-brand-subtitle">Jungfrau Region · Ski touring</span>
             </div>
             <button type="button" className="panel-toggle" aria-label="Hide touring panel" onClick={() => setOpen(false)}>×</button>
@@ -98,6 +100,21 @@ export function TouringPanel({
               hidden={tab !== item}
               className="touring-content"
             >
+              {item === 'Places' && (
+                <section className="panel-content" aria-labelledby="places-heading">
+                  <h2 id="places-heading">Explore the region</h2>
+                  <p>Choose a place to fly there. Use the map controls to zoom or return home.</p>
+                  <div className="places">
+                    {PLACES.map((place) => (
+                      <button key={place.name} type="button" disabled={!ready} onClick={() => void goToPlace(place)}>
+                        {place.name}<span aria-hidden="true">→</span>
+                      </button>
+                    ))}
+                  </div>
+                  {navigationError && <p className="warning" role="alert">{navigationError}</p>}
+                  {!ready && <p role="status">{statuses.scene}</p>}
+                </section>
+              )}
               {item === 'Layers' && (
                 <div className="touring-layers">
                   <section className="touring-layer-group">
@@ -146,12 +163,6 @@ export function TouringPanel({
                         )}
                       </div>
                     ))}
-                    <div className="touring-brightness">
-                      <label htmlFor="touring-brightness">Scene brightness: {brightness}%</label>
-                      <input id="touring-brightness" className="brightness-slider" type="range" min="100" max="160" step="5" value={brightness} disabled={!ready} onChange={(event) => setSceneBrightness(Number(event.target.value))} />
-                      <p>Brightens the entire scene, not the simulated lighting.</p>
-                      {brightnessError && <p className="touring-layer-status" role="alert">{brightnessError}</p>}
-                    </div>
                   </section>
                 </div>
               )}
@@ -159,9 +170,29 @@ export function TouringPanel({
           ))}
         </>
       ) : (
-        <button type="button" className="panel-toggle collapsed-toggle" aria-label="Show touring panel" onClick={() => setOpen(true)}>
-          <span aria-hidden="true">☰</span>
-        </button>
+        <div className="touring-collapsed-controls">
+          <button
+            type="button"
+            className="panel-toggle collapsed-toggle"
+            aria-label="Show touring panel"
+            onClick={() => {
+              onDeveloperToggle(false)
+              setOpen(true)
+            }}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          <button
+            type="button"
+            className="touring-developer-toggle"
+            aria-label={developerOpen ? 'Hide development tools' : 'Show development tools'}
+            aria-expanded={developerOpen}
+            aria-controls="development-content"
+            onClick={() => onDeveloperToggle(!developerOpen)}
+          >
+            <span aria-hidden="true">⚙</span>
+          </button>
+        </div>
       )}
     </aside>
   )

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
+import * as reactiveUtils from '@arcgis/core/core/reactiveUtils.js'
 import Point from '@arcgis/core/geometry/Point.js'
 import SpatialReference from '@arcgis/core/geometry/SpatialReference.js'
-import { projectExecute, projectIsLoaded } from '@arcgis/core/geometry/operators/projectOperator.js'
+import { projectExecute, projectIsLoaded, projectLoad } from '@arcgis/core/geometry/operators/projectOperator.js'
 import type { TerrainState } from './useScene'
-import { useObjectSelection } from './useObjectSelection'
+import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
+import { PLACE_NAMES_LAYER_ID } from './placeNames'
 
 type HUDData = {
   altitude: number | null
@@ -42,126 +44,107 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
     objectType: null,
     objectName: null,
   })
-
-  const { selection, clearSelection } = useObjectSelection(sceneRef, ready, false)
-  const selectionScrollRef = useRef<HTMLDivElement>(null)
+  const [surfaceError, setSurfaceError] = useState('')
+  const [projectionError, setProjectionError] = useState('')
 
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene || !ready || !scene.view) return
 
-    const view = scene.view as any
     let active = true
-    let updateScheduled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let picking = false
+    let revision = 0
 
     const updateHUD = async () => {
-      if (!active) return
+      timer = undefined
+      if (!active || !scene.view.ready || !scene.camera) return
+      const requestRevision = revision
+      picking = true
 
       try {
-        // Camera information
-        const camera = view.camera
-        const altitude = camera?.position?.z || null
-        const heading = camera?.heading ?? null
-        const tilt = camera?.tilt ?? null
-
-        // Calculate pitch and roll (approximated)
-        const pitch = tilt != null ? tilt - 90 : null
-
-        // Center screen point (normalized coordinates 0.5, 0.5)
+        const camera = scene.camera
         const centerScreenPoint = {
-          x: view.width / 2,
-          y: view.height / 2,
+          x: scene.clientWidth / 2,
+          y: scene.clientHeight / 2,
         }
-
-        // Hit test at center of screen
-        const hits = await view.hitTest(centerScreenPoint)
-        let latitude: number | null = null
-        let longitude: number | null = null
-        let elevation: number | null = null
+        const hits = await scene.hitTest(centerScreenPoint, {
+          excludeLabels: true,
+          exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [],
+        })
+        if (!active || revision !== requestRevision) return
+        const point = nearestSurfacePoint([hits.ground, ...hits.results])
+        const object = nearestObjectHit(hits)
+        const latitude = point?.latitude ?? null
+        const longitude = point?.longitude ?? null
+        if (point && (latitude == null || longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude))) {
+          throw new Error('Surface coordinates are unavailable in this spatial reference.')
+        }
+        const elevation = terrainState === 'ready' && point?.z != null && Number.isFinite(point.z) ? point.z : null
         let lv95Coords: { e: number; n: number } | null = null
-        let objectType: string | null = null
-        let objectName: string | null = null
+        const objectType = object ? (/tree/i.test(object.layer.title ?? '') ? '🌲 Tree' : '🏢 Building') : point ? '🏔️ Terrain' : null
+        const objectName = object?.layer.title ?? null
 
-        // Check for graphics/features
-        const graphicResults = hits.results.filter((r: any) => r.graphic)
-        if (graphicResults.length > 0) {
-          const result = graphicResults[0]
-          const geometry = result.graphic?.geometry
-          if (geometry?.type === 'point') {
-            latitude = geometry.latitude
-            longitude = geometry.longitude
-            elevation = geometry.z || null
-            objectType = result.layerId === 'trees' ? '🌲 Tree' : '🏢 Building'
-            objectName = result.graphic?.attributes?.kind || result.graphic?.attributes?.type || 'Object'
-          }
-        }
-
-        // Fallback to terrain if no graphic hit
-        if (!latitude && !longitude && terrainState === 'ready') {
-          try {
-            const hits = await view.hitTest(centerScreenPoint)
-            if (hits?.ground?.mapPoint) {
-              const terrainPoint = hits.ground.mapPoint
-              latitude = terrainPoint.latitude
-              longitude = terrainPoint.longitude
-              elevation = terrainPoint.z ?? null
-              objectType = '🏔️ Terrain'
-            }
-          } catch {
-            // Terrain hit failed, continue without it
-          }
-        }
-
-        // Project to LV95 if we have coordinates
         if (latitude != null && longitude != null && projectIsLoaded()) {
           try {
             const projected = projectExecute(new Point({ longitude, latitude }), lv95SR)
-            if (projected?.type === 'point') {
-              lv95Coords = { e: projected.x, n: projected.y }
+            if (projected?.type !== 'point' || !Number.isFinite(projected.x) || !Number.isFinite(projected.y)) {
+              throw new Error('The position could not be projected to LV95.')
             }
-          } catch {
-            // Projection failed, continue without LV95
+            lv95Coords = { e: projected.x, n: projected.y }
+            setProjectionError('')
+          } catch (error) {
+            setProjectionError(`LV95 unavailable: ${error instanceof Error ? error.message : String(error)}`)
           }
         }
 
-        if (active) {
-          setHudData({
-            altitude,
-            heading,
-            pitch,
-            roll: 0, // Roll is typically 0 for map views
-            latitude,
-            longitude,
-            elevation,
-            lv95: lv95Coords,
-            objectType,
-            objectName,
-          })
-        }
+        setSurfaceError('')
+        setHudData({
+          altitude: camera.position.z ?? null,
+          heading: camera.heading,
+          pitch: camera.tilt - 90,
+          roll: 0,
+          latitude,
+          longitude,
+          elevation,
+          lv95: lv95Coords,
+          objectType,
+          objectName,
+        })
       } catch (error) {
-        // Silently fail and try again next update
-        if (active) {
-          updateScheduled = false
+        if (active && revision === requestRevision) {
+          setSurfaceError(`Surface elevation unavailable: ${error instanceof Error ? error.message : String(error)}`)
+          setHudData(current => ({
+            ...current, latitude: null, longitude: null, elevation: null, lv95: null, objectType: null, objectName: null,
+          }))
         }
+      } finally {
+        picking = false
+        if (active && revision !== requestRevision) schedule()
       }
-
-      updateScheduled = false
     }
 
-    // Update on camera change
-    const watchCamera = view.watch('camera', () => {
-      if (!updateScheduled) {
-        updateScheduled = true
-        setTimeout(updateHUD, 100)
-      }
+    function schedule() {
+      revision++
+      if (!picking && timer === undefined) timer = setTimeout(() => void updateHUD(), 100)
+    }
+    const watchCamera = reactiveUtils.watch(
+      () => [scene.camera?.position?.x, scene.camera?.position?.y, scene.camera?.position?.z,
+        scene.camera?.heading, scene.camera?.tilt, scene.camera?.fov, scene.updating, scene.view.ready,
+        scene.view.width, scene.view.height, scene.map?.allLayers.map(layer => layer.visible).join(',')],
+      schedule,
+      { initial: true },
+    )
+    void projectLoad().then(() => {
+      if (active) schedule()
+    }).catch((error: unknown) => {
+      if (active) setProjectionError(`LV95 unavailable: ${error instanceof Error ? error.message : String(error)}`)
     })
-
-    // Initial update
-    updateHUD()
 
     return () => {
       active = false
-      watchCamera?.remove()
+      if (timer !== undefined) clearTimeout(timer)
+      watchCamera.remove()
     }
   }, [sceneRef, ready, terrainState])
 
@@ -171,37 +154,9 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
         <div className="crosshair-center">⊕</div>
       </div>
 
-      {selection && (
-        <div className="hud-selection-panel">
-          <div className="hud-selection-header">
-            <h3>{selection.title}</h3>
-            <button
-              type="button"
-              className="hud-selection-close"
-              onClick={() => clearSelection.current()}
-              aria-label="Close object information"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="hud-selection-content" ref={selectionScrollRef}>
-            {selection.loading && <p className="hud-selection-loading">Loading attributes...</p>}
-            {selection.error && <p className="hud-selection-error">{selection.error}</p>}
-            {!selection.loading && selection.attributes.length > 0 && (
-              <div className="hud-attributes">
-                {selection.attributes.map((attr) => (
-                  <div key={attr.name} className="hud-attribute">
-                    <dt>{attr.label}</dt>
-                    <dd>{attr.value}</dd>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <div className="hud-bottom-panel">
+        {surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
+        {projectionError && <p className="readout-error" role="status">{projectionError}</p>}
         <div className="hud-info-row">
           <div className="hud-item">
             <span className="hud-label">ALT</span>

@@ -45,7 +45,7 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function useScene() {
+export function useScene(recordActivity: (message: string) => void) {
   const container = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLArcgisSceneElement | null>(null)
   const terrainState = useRef<TerrainState>('pending')
@@ -186,6 +186,7 @@ export function useScene() {
     const layer = layers.current[key]
     if (layer) layer.visible = visible
     setVisibility(visibilityRef.current)
+    recordActivity(`${key} visibility ${visible ? 'enabled' : 'disabled'}.`)
   }
 
   function setUndergroundInspection(enabled: boolean) {
@@ -194,6 +195,7 @@ export function useScene() {
     ground.navigationConstraint = { type: enabled ? 'none' : 'stay-above' }
     ground.opacity = enabled ? 0.4 : 1
     setUnderground(enabled)
+    recordActivity(`Underground inspection ${enabled ? 'enabled' : 'disabled'}.`)
   }
 
   function setSlopeVisibility(visible: boolean) {
@@ -201,12 +203,14 @@ export function useScene() {
     slopeLayer.current.visible = visible
     if (visible) setSlopeError('')
     setSlopeVisible(visible)
+    recordActivity(`Slope overlay ${visible ? 'enabled' : 'disabled'}.`)
   }
 
   function changeSlopeOpacity(value: number) {
     if (!slopeLayer.current) return
     slopeLayer.current.opacity = value / 100
     setSlopeOpacity(value)
+    recordActivity(`Slope opacity set to ${value}%.`)
   }
 
   function setSceneBrightness(value: number) {
@@ -219,12 +223,14 @@ export function useScene() {
     brightnessRef.current = value
     setBrightness(value)
     setBrightnessError('')
+    recordActivity(`Scene brightness set to ${value}%.`)
   }
 
   async function goToPlace(place: Place) {
     const scene = sceneRef.current
     if (!scene || !ready) return
     setNavigationError('')
+    recordActivity(`Flying to ${place.longitude}, ${place.latitude}.`)
     try {
       await scene.goTo({
         target: new Point({ longitude: place.longitude, latitude: place.latitude }),
@@ -232,8 +238,11 @@ export function useScene() {
         tilt: 55,
         heading: 0,
       })
+      recordActivity('Place navigation completed.')
     } catch (error) {
-      if (!isNavigationAbort(error)) {
+      if (isNavigationAbort(error)) {
+        recordActivity('Place navigation interrupted.')
+      } else {
         setNavigationError(`Navigation failed: ${errorMessage(error)}`)
       }
     }
