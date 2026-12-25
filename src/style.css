@@ -127,12 +127,13 @@ dt { font-weight: 700; margin-top: 12px; }
 dd { color: #bed0da; margin: 3px 0 0; overflow-wrap: anywhere; }
 .panel-content .credit { color: #a7bbc6; font-size: .75rem; margin-top: 28px; }
 @media (max-width: 760px) {
-  .app { height: auto; }
-  .layout { display: flex; flex-direction: column; flex: none; }
+  .app { height: 100dvh; }
+  .layout { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .touring-panel, .touring-panel.is-collapsed, .development-panel, .development-panel.is-collapsed { width: auto; }
   .touring-panel { min-height: 160px; border-right: 0; border-bottom: 1px solid #344655; }
   .touring-panel.is-collapsed { min-height: 0; }
   .development-panel { border-left: 0; }
-  .scene { height: 55dvh; }
+  .development-panel.is-collapsed { min-height: 0; }
+  .scene { flex: 1; min-height: 0; }
   .sidebar { overflow: visible; }
 }
