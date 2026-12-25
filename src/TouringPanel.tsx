@@ -173,11 +173,11 @@ export function TouringPanel({
                   <section className="touring-layer-group"><h3>Lifts &amp; railways</h3></section>
                   <section className="touring-layer-group">
                     <h3>Base map</h3>
-                    {layers.filter(({ key }) => key === 'terrain' || key === 'imagery').map(renderLayer)}
+                    {layers.filter(({ key }) => key === 'terrain' || key === 'imagery' || key === 'fade').map(renderLayer)}
                   </section>
                   <section className="touring-layer-group">
                     <h3>Display</h3>
-                    {layers.filter(({ key }) => key !== 'terrain' && key !== 'imagery').map(renderLayer)}
+                    {layers.filter(({ key }) => key !== 'terrain' && key !== 'imagery' && key !== 'fade').map(renderLayer)}
                   </section>
                 </div>
               )}

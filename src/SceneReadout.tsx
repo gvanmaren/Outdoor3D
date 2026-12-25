@@ -23,17 +23,20 @@ type Props = {
   scoped: boolean
   mobile: boolean
   is2D: boolean
+  coordinateUpdates: boolean
 }
 
 const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
-export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D }: Props) {
+export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D, coordinateUpdates }: Props) {
   const { selection, selectionError, shotRef, clearSelection } = useObjectSelection(sceneRef, ready, scoped)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
-  const [pointer, setPointer] = useState<PointerInfo | null>(null)
-  const [camera, setCamera] = useState<CameraInfo | null>(null)
+  const [pointerState, setPointer] = useState<PointerInfo | null>(null)
+  const [cameraState, setCamera] = useState<CameraInfo | null>(null)
+  const pointer = coordinateUpdates ? pointerState : null
+  const camera = coordinateUpdates ? cameraState : null
   const [projectionError, setProjectionError] = useState('')
   const [surfaceError, setSurfaceError] = useState('')
 
@@ -43,7 +46,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
 
   useEffect(() => {
     const scene = sceneRef.current
-    if (!scene || !ready || mobile) return
+    if (!scene || !ready || mobile || !coordinateUpdates) return
     if (!scene.map?.ground) {
       setSurfaceError('The scene ground is unavailable; pointer coordinates cannot be displayed.')
       return
@@ -154,7 +157,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
       scene.removeEventListener('arcgisViewPointerMove', move)
       scene.removeEventListener('arcgisViewPointerLeave', leave)
     }
-  }, [sceneRef, ready, terrainState, objectSelected, scoped, mobile, is2D])
+  }, [sceneRef, ready, terrainState, objectSelected, scoped, mobile, is2D, coordinateUpdates])
 
   const readout = selection ? (
       <section className="scene-readout scene-readout-selected" aria-label="Selected object attributes" aria-live="polite">
@@ -195,8 +198,9 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
         <dd>{camera ? `${camera.altitude != null ? metres.format(camera.altitude) : '—'} m · ${(Math.round(camera.heading) % 360 + 360) % 360}°` : '—'}</dd>
       </dl>
       {terrainState === 'failed' && <p className="readout-error">Terrain elevation unavailable</p>}
-      {surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
-      {projectionError && <p className="readout-error" role="status">{projectionError}</p>}
+      {!coordinateUpdates && <p className="readout-hint" role="status">Coordinate updates off</p>}
+      {coordinateUpdates && surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
+      {coordinateUpdates && projectionError && <p className="readout-error" role="status">{projectionError}</p>}
       {selectionError && <p className="readout-error" role="alert">{selectionError}</p>}
     </section>
   )

@@ -30,7 +30,7 @@ import { createTrees } from './trees'
 const WORLD_TERRAIN = 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer'
 const WORLD_HILLSHADE = 'https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer'
 
-export type LayerKey = 'buildings' | 'trees' | 'placeNames' | 'terrain' | 'imagery'
+export type LayerKey = 'buildings' | 'trees' | 'placeNames' | 'terrain' | 'imagery' | 'fade'
 type StatusKey = 'scene' | 'hillshade' | LayerKey
 export type TerrainState = 'pending' | 'ready' | 'failed' | 'disabled'
 type Place = { longitude: number; latitude: number }
@@ -48,6 +48,7 @@ const initialStatus: Record<StatusKey, string> = {
   scene: 'Starting',
   hillshade: 'Loading Esri World Hillshade',
   imagery: 'Waiting for scene',
+  fade: 'Waiting for scene',
   terrain: 'Loading Esri World Elevation',
   buildings: 'Checking tiles',
   trees: '',
@@ -68,7 +69,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
   const [statuses, setStatuses] = useState(initialStatus)
   const [ready, setReady] = useState(false)
   const [navigationError, setNavigationError] = useState('')
-  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true })
+  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true, fade: true })
   const [underground, setUnderground] = useState(false)
   const [brightness, setBrightness] = useState(120)
   const [brightnessError, setBrightnessError] = useState('')
@@ -120,7 +121,14 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     const relief = createImageryLayer(layerConfig.imagery, location.origin)
     relief.visible = visibilityRef.current.imagery
     layers.current.imagery = relief
-    const map = new ArcGISMap({ basemap: new Basemap({ baseLayers: [hillshade, new SurroundVeil(), relief] }) })
+    const fade = new SurroundVeil()
+    fade.title = 'Custom fade'
+    fade.visible = visibilityRef.current.fade
+    layers.current.fade = fade
+    const map = new ArcGISMap({ basemap: new Basemap({ baseLayers: [hillshade, fade, relief] }) })
+    void fade.load().then(() => {
+      update('fade', 'Custom background fade layer initialized.')
+    }).catch((error: unknown) => update('fade', `Unavailable: ${errorMessage(error)}`))
     void hillshade.load().then(() => {
       update('hillshade', 'Esri World Hillshade layer initialized.')
     }).catch((error: unknown) => update('hillshade', `Unavailable: ${errorMessage(error)}`))

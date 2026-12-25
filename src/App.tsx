@@ -10,6 +10,7 @@ type Activity = { id: number; time: string; message: string }
 const layerLabels: { key: LayerKey; label: string }[] = [
   { key: 'terrain', label: 'Terrain' },
   { key: 'imagery', label: 'Imagery' },
+  { key: 'fade', label: 'Custom fade' },
   { key: 'placeNames', label: 'Place names' },
   { key: 'buildings', label: '3D buildings (hosted)' },
   { key: 'trees', label: 'Trees (hosted)' },
@@ -21,6 +22,7 @@ export function App() {
   const [fullscreenPending, setFullscreenPending] = useState(false)
   const [fullscreenError, setFullscreenError] = useState('')
   const [diagnosticMessages, setDiagnosticMessages] = useState(false)
+  const [coordinateUpdates, setCoordinateUpdates] = useState(true)
   const diagnosticMessagesRef = useRef(false)
   const [activity, setActivity] = useState<Activity[]>([])
   const activityId = useRef(0)
@@ -174,8 +176,8 @@ export function App() {
         <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready && !scene.is2D} onEnabledChange={setScoped} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} />
-          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} coordinateUpdates={coordinateUpdates} />
+          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} coordinateUpdates={coordinateUpdates} />
           <button
             type="button"
             className="view-mode-toggle"
@@ -212,6 +214,10 @@ export function App() {
             {panel === 'options' && (
               <section aria-labelledby="options-heading">
                 <h2 id="options-heading">Options</h2>
+                <div className="layer">
+                  <label><input type="checkbox" checked={coordinateUpdates} onChange={(event) => setCoordinateUpdates(event.target.checked)} /> Coordinate updates</label>
+                  <p>Update coordinates, elevation and camera readouts. Turn off to test navigation performance; compass and object selection stay active.</p>
+                </div>
                 <div className="layer">
                   <label><input type="checkbox" checked={scene.underground} disabled={!scene.ready || scene.is2D || scene.modeChanging} onChange={(event) => scene.setUndergroundInspection(event.target.checked)} /> Underground inspection</label>
                   <p>Allows navigation below the surface and makes the ground translucent. Use Home to return above ground.</p>

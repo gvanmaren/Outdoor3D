@@ -19,27 +19,27 @@ type Props = {
   terrainState: TerrainState
   mobile: boolean
   scoped: boolean
+  coordinateUpdates: boolean
 }
 
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 const degrees = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 1 })
 const coords = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 
-export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Props) {
-  const [hudData, setHudData] = useState<HUDData>({
-    heading: '—',
-    pitch: '—',
-    latitude: '—',
-    longitude: '—',
-    elevation: '—',
-    objectName: null,
-  })
+const emptyHUD: HUDData = {
+  heading: '—', pitch: '—', latitude: '—', longitude: '—', elevation: '—', objectName: null,
+}
+
+export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped, coordinateUpdates }: Props) {
+  const [hudState, setHudData] = useState<HUDData>(emptyHUD)
+  const hudData = coordinateUpdates ? hudState : emptyHUD
   const [surfaceError, setSurfaceError] = useState('')
-  const [recalculating, setRecalculating] = useState(false)
+  const [surfacePending, setRecalculating] = useState(false)
+  const recalculating = coordinateUpdates && surfacePending
 
   useEffect(() => {
     const element = sceneRef.current
-    if (!element || !ready || !element.view || !mobile) return
+    if (!element || !ready || !element.view || !mobile || !coordinateUpdates) return
     const scene = element
 
     let active = true
@@ -171,12 +171,12 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
       watchCamera.remove()
       watchSurface.remove()
     }
-  }, [sceneRef, ready, terrainState, mobile, scoped])
+  }, [sceneRef, ready, terrainState, mobile, scoped, coordinateUpdates])
 
   return (
     <div className="mobile-hud">
       <div className="hud-bottom-panel">
-        {surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
+        {coordinateUpdates && surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
         <div className={`hud-info-row hud-surface-row${recalculating ? ' is-recalculating' : ''}`} aria-busy={recalculating}>
           <svg className="hud-layer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="8" />
@@ -208,7 +208,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
               {hudData.pitch}
             </span>
           </div>
-          <span className="hud-update-status" role="status">{recalculating ? 'Updating…' : ''}</span>
+          <span className="hud-update-status" role="status">{!coordinateUpdates ? 'Updates off' : recalculating ? 'Updating…' : ''}</span>
         </div>
       </div>
     </div>

@@ -18,6 +18,8 @@ The left touring panel opens on **Routes**. Its **Places** tab contains named lo
 
 In **Layers → Base map**, toggle **Terrain** and **Imagery** independently to compare navigation performance. Both start enabled, and their settings are retained when switching between 2D and 3D. Terrain off flattens the ground and disables surface elevation readouts; buildings and trees may float above it. Imagery off hides the winter relief layer but leaves Esri World Hillshade and other layers unchanged. Re-enable each switch to restore it. These settings last until reload; actual performance improvements depend on the device and scene.
 
+The separate **Custom fade** switch disables the generated navy background-fade tiles while leaving terrain, imagery and hillshade unchanged. It starts enabled, retains its setting across 2D/3D switches, and resets on reload. Disable it to test whether custom tile generation contributes to navigation stutters.
+
 On mobile, both panels overlay the scene without resizing it. Close Touring to reveal the hamburger on the left and developer access on the right. Either panel opens with a header close control; closing Development tools restores the collapsed navigation controls. Tall panel content scrolls.
 
 Use the fullscreen button in the header on desktop or mobile to expand the whole app, including its panels and HUD. Click it again to exit; the browser's fullscreen exit control or **Escape** also restores the normal layout. Fullscreen requires browser support (iOS Safari may not support it). Unsupported or denied requests display an error beneath the header and in the Activity log.
@@ -29,6 +31,8 @@ The semi-transparent bottom-right compass shows north and the current heading in
 **Development tools → Diagnostics** shows a scrollable **Activity log** with timestamps for startup, layer status, navigation, settings, panel controls, map pointer interactions and reported errors. It retains the latest 200 entries in chronological order until reload. It is an in-app event history, not a capture of every SDK/network or browser-console message.
 
 Routine diagnostic messages and Activity logging are off by default. Enable **Development tools → Diagnostics → Diagnostic messages** to record activity and show routine status messages, including tree loading and zoom messages. Disabling them removes the tree-status scale watcher; identical messages never trigger repeated status updates. Errors, attribution, safety warnings and essential indicators such as **Updating…** remain visible regardless of this option. The setting resets on reload; existing log entries remain in the history.
+
+Disable **Development tools → Options → Coordinate updates** to test navigation without mobile HUD or desktop coordinate-readout work. This stops their surface picks, projection work, camera watchers and update timers, including in sight mode. Values show dashes and an **Updates off** indication rather than stale numbers. The compass and click/tap object selection remain active. Re-enable the option to resume updates. It starts enabled, remains unchanged across 2D/3D switches, and resets on reload.
 
 The slope overlay uses swisstopo's public `ch.swisstopo.hangneigung-ueber_30` WMTS imagery and the original app's legend and opacity control. It covers the service's limited geographic area and requires network access. The original app's aspect and SLF critical-slope views are not implemented here. Neither this prototype nor the overlay is intended for avalanche decisions.
 
