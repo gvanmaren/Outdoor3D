@@ -99,6 +99,15 @@ p { line-height: 1.45; }
 .attribute-grid dd { color: #e8edf2; margin: 0; text-align: right; overflow-wrap: anywhere; }
 arcgis-scene { display: block; width: 100%; height: 100%; }
 arcgis-daylight { max-width: calc(100vw - 70px); }
+arcgis-zoom::part(button), arcgis-home::part(button), arcgis-expand::part(button) { 
+  background: rgba(32, 48, 64, 0.8) !important; 
+  border: 1px solid rgba(121, 197, 237, 0.3) !important;
+  color: #a7b3c1 !important;
+}
+arcgis-zoom::part(button):hover, arcgis-home::part(button):hover, arcgis-expand::part(button):hover { 
+  background: rgba(48, 68, 88, 0.95) !important;
+  color: #e5eef5 !important;
+}
 .mobile-hud { display: none; position: absolute; inset: 0; pointer-events: none; font-family: 'Courier New', monospace; }
 @media (max-width: 760px) {
   .mobile-hud { display: flex; flex-direction: column; }
