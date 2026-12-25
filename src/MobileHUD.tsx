@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import Point from '@arcgis/core/geometry/Point.js'
 import SpatialReference from '@arcgis/core/geometry/SpatialReference.js'
 import { projectExecute, projectIsLoaded } from '@arcgis/core/geometry/operators/projectOperator.js'
 import type { TerrainState } from './useScene'
-import { nearestSurfacePoint } from './surfaceHit'
-import { useObjectSelection } from './useObjectSelection'
 
 type HUDData = {
   altitude: number | null
@@ -97,11 +95,12 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
         // Fallback to terrain if no graphic hit
         if (!latitude && !longitude && terrainState === 'ready') {
           try {
-            const terrainPoint = await nearestSurfacePoint(view, centerScreenPoint)
-            if (terrainPoint) {
+            const hits = await view.hitTest(centerScreenPoint)
+            if (hits?.ground?.mapPoint) {
+              const terrainPoint = hits.ground.mapPoint
               latitude = terrainPoint.latitude
               longitude = terrainPoint.longitude
-              elevation = terrainPoint.z || null
+              elevation = terrainPoint.z ?? null
               objectType = '🏔️ Terrain'
             }
           } catch {
