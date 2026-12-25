@@ -1,8 +1,9 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import Point from '@arcgis/core/geometry/Point.js'
 import SpatialReference from '@arcgis/core/geometry/SpatialReference.js'
 import { projectExecute, projectIsLoaded } from '@arcgis/core/geometry/operators/projectOperator.js'
 import type { TerrainState } from './useScene'
+import { useObjectSelection } from './useObjectSelection'
 
 type HUDData = {
   altitude: number | null
@@ -41,6 +42,9 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
     objectType: null,
     objectName: null,
   })
+
+  const { selection, clearSelection } = useObjectSelection(sceneRef, ready, false)
+  const selectionScrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const scene = sceneRef.current
@@ -166,6 +170,36 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
       <div className="hud-crosshair">
         <div className="crosshair-center">⊕</div>
       </div>
+
+      {selection && (
+        <div className="hud-selection-panel">
+          <div className="hud-selection-header">
+            <h3>{selection.title}</h3>
+            <button
+              type="button"
+              className="hud-selection-close"
+              onClick={() => clearSelection.current()}
+              aria-label="Close object information"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="hud-selection-content" ref={selectionScrollRef}>
+            {selection.loading && <p className="hud-selection-loading">Loading attributes...</p>}
+            {selection.error && <p className="hud-selection-error">{selection.error}</p>}
+            {!selection.loading && selection.attributes.length > 0 && (
+              <div className="hud-attributes">
+                {selection.attributes.map((attr) => (
+                  <div key={attr.name} className="hud-attribute">
+                    <dt>{attr.label}</dt>
+                    <dd>{attr.value}</dd>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="hud-bottom-panel">
         <div className="hud-info-row">

@@ -114,6 +114,21 @@ arcgis-zoom::part(button):hover, arcgis-home::part(button):hover, arcgis-expand:
 }
 .hud-crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; border: 1px solid rgba(121, 197, 237, 0.4); border-radius: 50%; pointer-events: none; }
 .crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 14px; color: rgba(121, 197, 237, 0.5); }
+.hud-selection-panel { position: absolute; bottom: calc(100% + 10px); left: 0; right: 0; max-height: 50vh; background: rgba(13, 18, 25, .95); border: 1px solid #79c5ed; border-radius: 8px 8px 0 0; display: flex; flex-direction: column; pointer-events: auto; z-index: 10; animation: slideUp 0.3s ease-out; }
+@keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.hud-selection-header { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid rgba(121, 197, 237, 0.3); position: relative; }
+.hud-selection-header::before { content: ''; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 40px; height: 4px; background: rgba(121, 197, 237, 0.4); border-radius: 2px; }
+.hud-selection-header h3 { margin: 8px 0 0 0; color: #e5eef5; font-size: 14px; }
+.hud-selection-close { background: transparent; border: none; color: #a7b3c1; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+.hud-selection-close:hover { color: #e5eef5; }
+.hud-selection-content { flex: 1; overflow-y: auto; padding: 12px; font-size: 12px; }
+.hud-selection-loading, .hud-selection-error { margin: 0; padding: 8px; text-align: center; }
+.hud-selection-loading { color: #a7b3c1; }
+.hud-selection-error { color: #efca91; background: rgba(239, 202, 145, 0.1); border-radius: 4px; }
+.hud-attributes { display: grid; gap: 8px; }
+.hud-attribute { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: rgba(255, 255, 255, 0.04); border-radius: 4px; }
+.hud-attribute dt { color: #79c5ed; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-attribute dd { color: #c9d2dc; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .9); border-top: 2px solid #79c5ed; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 25%; overflow-y: auto; }
 .hud-info-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 11px; }
 .hud-item { display: flex; gap: 6px; align-items: baseline; }
