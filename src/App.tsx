@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PLACES } from './places'
+import { MobileHUD } from './MobileHUD'
 import { SceneReadout } from './SceneReadout'
 import { SightView } from './SightView'
 import { TouringPanel } from './TouringPanel'
@@ -46,6 +47,7 @@ export function App() {
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
           <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} />
+          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} />
         </div>
         <aside className={`sidebar development-panel${developmentOpen ? '' : ' is-collapsed'}`} aria-label="Development tools">
           <button
