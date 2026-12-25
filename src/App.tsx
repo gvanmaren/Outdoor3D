@@ -31,11 +31,11 @@ export function App() {
     const entry = { id: ++activityId.current, time: new Date().toISOString(), message }
     setActivity(current => [...current.slice(-199), entry])
   }, [])
-  const scene = useScene(recordActivity, diagnosticMessages)
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  const scene = useScene(recordActivity, diagnosticMessages, mobile)
   const terrainState = scene.visibility.terrain ? scene.terrainState.current : 'disabled'
   const [panel, setPanel] = useState<Panel>('options')
   const [scoped, setScoped] = useState(false)
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
   const previousStatuses = useRef<Record<string, string>>({})
 

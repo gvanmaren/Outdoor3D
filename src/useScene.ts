@@ -59,7 +59,7 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function useScene(recordActivity: (message: string) => void, diagnosticMessages: boolean) {
+export function useScene(recordActivity: (message: string) => void, diagnosticMessages: boolean, mobile: boolean) {
   const container = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLArcgisSceneElement | null>(null)
   const terrainState = useRef<TerrainState>('pending')
@@ -69,9 +69,9 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
   const [statuses, setStatuses] = useState(initialStatus)
   const [ready, setReady] = useState(false)
   const [navigationError, setNavigationError] = useState('')
-  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true, fade: true })
+  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true, fade: !mobile })
   const [underground, setUnderground] = useState(false)
-  const [brightness, setBrightness] = useState(120)
+  const [brightness, setBrightness] = useState(mobile ? 100 : 120)
   const [brightnessError, setBrightnessError] = useState('')
   const [slopeVisible, setSlopeVisible] = useState(false)
   const [slopeOpacity, setSlopeOpacity] = useState(65)
@@ -237,6 +237,12 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
       scene.remove()
     }
   }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    setLayerVisibility('fade', !mobile)
+    setSceneBrightness(mobile ? 100 : 120)
+  }, [ready, mobile])
 
   useEffect(() => {
     if (ready) treeStatusControl.current?.(diagnosticMessages)

@@ -1,5 +1,6 @@
 import Graphic from '@arcgis/core/Graphic.js'
 import FeatureLayer from '@arcgis/core/layers/FeatureLayer.js'
+import LabelClass from '@arcgis/core/layers/support/LabelClass.js'
 import names from './assets/swisstopo-names.json'
 import { curatedNames } from './curatedNames'
 
@@ -79,7 +80,13 @@ export function createPlaceNames(visible: boolean): FeatureLayer {
       },
     },
     labelsVisible: true,
-    labelingInfo: [{
+    labelingInfo: [
+      { tier: 1, minScale: 0 },
+      { tier: 2, minScale: 100000 },
+      { tier: 3, minScale: 40000 },
+    ].map(({ tier, minScale }) => new LabelClass({
+      where: `TIER = ${tier}`,
+      minScale,
       labelPlacement: 'above-center',
       labelExpressionInfo: {
         expression: 'IIF(IsEmpty($feature.ELEVATION), $feature.NAME, $feature.NAME + TextFormatting.NewLine + Text(Round($feature.ELEVATION)) + " m")',
@@ -95,6 +102,6 @@ export function createPlaceNames(visible: boolean): FeatureLayer {
           size: 11,
         }],
       },
-    }],
+    })),
   })
 }
