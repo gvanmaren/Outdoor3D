@@ -97,7 +97,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
           throw new Error('Surface coordinates are unavailable in this spatial reference.')
         }
         const elevation = terrainState === 'ready' && point?.z != null && Number.isFinite(point.z) ? point.z : null
-        const objectName = object ? object.layer.title || object.layer.id : point ? 'Esri World Elevation' : null
+        const objectName = object ? object.layer.title || object.layer.id : point ? terrainState === 'disabled' ? 'Terrain off' : 'Esri World Elevation' : null
         const latitudeText = latitude != null ? `${coords.format(latitude)}°` : '—'
         const longitudeText = longitude != null ? `${coords.format(longitude)}°` : '—'
         const elevationText = elevation != null ? `${metres.format(Math.round(elevation))} m` : '—'

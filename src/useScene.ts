@@ -30,9 +30,9 @@ import { createTrees } from './trees'
 const WORLD_TERRAIN = 'https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer'
 const WORLD_HILLSHADE = 'https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer'
 
-export type LayerKey = 'buildings' | 'trees' | 'placeNames'
-type StatusKey = 'scene' | 'hillshade' | 'relief' | 'terrain' | LayerKey
-export type TerrainState = 'pending' | 'ready' | 'failed'
+export type LayerKey = 'buildings' | 'trees' | 'placeNames' | 'terrain' | 'imagery'
+type StatusKey = 'scene' | 'hillshade' | LayerKey
+export type TerrainState = 'pending' | 'ready' | 'failed' | 'disabled'
 type Place = { longitude: number; latitude: number }
 type ViewModeSnapshot = {
   camera: Camera
@@ -47,7 +47,7 @@ type ViewModeSnapshot = {
 const initialStatus: Record<StatusKey, string> = {
   scene: 'Starting',
   hillshade: 'Loading Esri World Hillshade',
-  relief: 'Waiting for scene',
+  imagery: 'Waiting for scene',
   terrain: 'Loading Esri World Elevation',
   buildings: 'Checking tiles',
   trees: 'Waiting for scene',
@@ -67,7 +67,7 @@ export function useScene(recordActivity: (message: string) => void) {
   const [statuses, setStatuses] = useState(initialStatus)
   const [ready, setReady] = useState(false)
   const [navigationError, setNavigationError] = useState('')
-  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true })
+  const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true })
   const [underground, setUnderground] = useState(false)
   const [brightness, setBrightness] = useState(120)
   const [brightnessError, setBrightnessError] = useState('')
@@ -117,13 +117,15 @@ export function useScene(recordActivity: (message: string) => void) {
     scene.append(zoom, home, lighting, compassGroup)
     const hillshade = new TileLayer({ url: WORLD_HILLSHADE })
     const relief = createImageryLayer(layerConfig.imagery, location.origin)
+    relief.visible = visibilityRef.current.imagery
+    layers.current.imagery = relief
     const map = new ArcGISMap({ basemap: new Basemap({ baseLayers: [hillshade, new SurroundVeil(), relief] }) })
     void hillshade.load().then(() => {
       update('hillshade', 'Esri World Hillshade layer initialized.')
     }).catch((error: unknown) => update('hillshade', `Unavailable: ${errorMessage(error)}`))
     void relief.load().then(() => {
-      update('relief', `${layerConfig.imagery.active === 'hosted' ? 'Hosted' : 'Local'} layer initialized; visual alignment and actual tile responses require verification.`)
-    }).catch((error: unknown) => update('relief', `Unavailable: ${errorMessage(error)}`))
+      update('imagery', `${layerConfig.imagery.active === 'hosted' ? 'Hosted' : 'Local'} layer initialized; visual alignment and actual tile responses require verification.`)
+    }).catch((error: unknown) => update('imagery', `Unavailable: ${errorMessage(error)}`))
     scene.map = map
     scene.camera = new Camera({ position: { longitude: 7.955, latitude: 46.5, z: 10000 }, heading: 0, tilt: 45 })
     container.current.appendChild(scene)
@@ -159,7 +161,7 @@ export function useScene(recordActivity: (message: string) => void) {
       const placeNames = createPlaceNames(visibilityRef.current.placeNames)
       const slope = new SlopeOverlay(message => { if (active) setSlopeError(message) })
       slopeLayer.current = slope
-      layers.current = { buildings, trees, placeNames }
+      layers.current = { ...layers.current, buildings, trees, placeNames }
       map.addMany([slope, buildings, trees, placeNames])
       void placeNames.load().then(() => scene.view.whenLayerView(placeNames)).then(() => {
         update('placeNames', 'Local swisstopo names and curated places initialized.')
@@ -200,7 +202,8 @@ export function useScene(recordActivity: (message: string) => void) {
       })().catch((error: unknown) => update('buildings', `Unavailable: ${errorMessage(error)}`))
     }).catch((error: unknown) => update('scene', `Unavailable: ${errorMessage(error)}`))
 
-    const terrain = new ElevationLayer({ url: WORLD_TERRAIN })
+    const terrain = new ElevationLayer({ url: WORLD_TERRAIN, visible: visibilityRef.current.terrain })
+    layers.current.terrain = terrain
     void terrain.load().then(() => {
       if (!active) return
       terrainState.current = 'ready'

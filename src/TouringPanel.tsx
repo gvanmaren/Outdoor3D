@@ -50,6 +50,34 @@ export function TouringPanel({
   const [tab, setTab] = useState<Tab>('Routes')
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
+  function renderLayer({ key, label }: typeof layers[number]) {
+    return (
+      <div key={key}>
+        <label className="touring-layer-toggle">
+          <span>{label}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={visibility[key]}
+            disabled={!ready || (is2D && (key === 'buildings' || key === 'trees'))}
+            onChange={(event) => setLayerVisibility(key, event.target.checked)}
+          />
+          <span className="touring-switch" aria-hidden="true" />
+        </label>
+        {key === 'buildings' && visibility.buildings && (
+          <p className="touring-layer-status">3D buildings: {layerConfig.buildings.copyright}</p>
+        )}
+        {(statuses[key].toLowerCase().includes('unavailable') ||
+          (key === 'trees' && visibility.trees && statuses.trees.startsWith('Zoom in'))) && (
+          <p className="touring-layer-status" role="status">{statuses[key]}</p>
+        )}
+        {key === 'terrain' && !visibility.terrain && (
+          <p className="touring-layer-status">Terrain is flat; surface elevation is unavailable. Buildings and trees may appear above the ground.</p>
+        )}
+      </div>
+    )
+  }
+
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next: number
     switch (event.key) {
@@ -141,31 +169,13 @@ export function TouringPanel({
                     )}
                   </section>
                   <section className="touring-layer-group"><h3>Lifts &amp; railways</h3></section>
-                  <section className="touring-layer-group"><h3>Base map</h3></section>
+                  <section className="touring-layer-group">
+                    <h3>Base map</h3>
+                    {layers.filter(({ key }) => key === 'terrain' || key === 'imagery').map(renderLayer)}
+                  </section>
                   <section className="touring-layer-group">
                     <h3>Display</h3>
-                    {layers.map(({ key, label }) => (
-                      <div key={key}>
-                        <label className="touring-layer-toggle">
-                          <span>{label}</span>
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            checked={visibility[key]}
-                            disabled={!ready || (is2D && (key === 'buildings' || key === 'trees'))}
-                            onChange={(event) => setLayerVisibility(key, event.target.checked)}
-                          />
-                          <span className="touring-switch" aria-hidden="true" />
-                        </label>
-                        {key === 'buildings' && visibility.buildings && (
-                          <p className="touring-layer-status">3D buildings: {layerConfig.buildings.copyright}</p>
-                        )}
-                        {(statuses[key].toLowerCase().includes('unavailable') ||
-                          (key === 'trees' && visibility.trees && statuses.trees.startsWith('Zoom in'))) && (
-                          <p className="touring-layer-status" role="status">{statuses[key]}</p>
-                        )}
-                      </div>
-                    ))}
+                    {layers.filter(({ key }) => key !== 'terrain' && key !== 'imagery').map(renderLayer)}
                   </section>
                 </div>
               )}

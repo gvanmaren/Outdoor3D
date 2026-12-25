@@ -8,6 +8,8 @@ import { useScene, type LayerKey } from './useScene'
 type Panel = 'options' | 'diagnostics'
 type Activity = { id: number; time: string; message: string }
 const layerLabels: { key: LayerKey; label: string }[] = [
+  { key: 'terrain', label: 'Terrain' },
+  { key: 'imagery', label: 'Imagery' },
   { key: 'placeNames', label: 'Place names' },
   { key: 'buildings', label: '3D buildings (hosted)' },
   { key: 'trees', label: 'Trees (hosted)' },
@@ -27,6 +29,7 @@ export function App() {
     setActivity(current => [...current.slice(-199), entry])
   }, [])
   const scene = useScene(recordActivity)
+  const terrainState = scene.visibility.terrain ? scene.terrainState.current : 'disabled'
   const [panel, setPanel] = useState<Panel>('options')
   const [scoped, setScoped] = useState(false)
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
@@ -168,8 +171,8 @@ export function App() {
         <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready && !scene.is2D} onEnabledChange={setScoped} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} is2D={scene.is2D} />
-          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} />
+          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} />
           <button
             type="button"
             className="view-mode-toggle"

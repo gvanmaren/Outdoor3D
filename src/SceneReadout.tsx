@@ -108,7 +108,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
         const object = nearestObjectHit(result)
         updatePointer(
           nearestSurfacePoint([result.ground, ...result.results]),
-          object ? (object.layer.title || object.layer.id) : 'Terrain (Esri World Elevation)',
+          object ? (object.layer.title || object.layer.id) : terrainState === 'disabled' ? 'Terrain off' : 'Terrain (Esri World Elevation)',
         )
       } catch (error) {
         if (active && revision === requestRevision) {
