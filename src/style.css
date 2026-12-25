@@ -106,7 +106,10 @@ arcgis-zoom, arcgis-home, arcgis-expand {
 @media (max-width: 760px) {
   .mobile-hud { display: flex; flex-direction: column; }
 }
-.hud-crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; border: 2px solid rgba(190, 190, 190, 0.8); border-radius: 50%; box-shadow: 0 0 2px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.hud-crosshair { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; padding: 0; background: transparent; border: 2px solid rgba(190, 190, 190, 0.8); border-radius: 50%; box-shadow: 0 0 2px rgba(0, 0, 0, 0.7); pointer-events: auto; z-index: 20; }
+.sight-controls { position: absolute; right: 14px; top: 60px; display: flex; gap: 8px; z-index: 20; }
+.sight-controls button { width: 44px; height: 44px; border: 1px solid #aeb9c4; border-radius: 6px; background: #101923; color: #e8edf2; font-size: 22px; }
+.scene.is-scoped .scene-map { touch-action: none; }
 .crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; color: rgba(210, 210, 210, 0.9); text-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 .hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .9); border-top: 2px solid #79c5ed; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 25%; overflow-y: auto; }
 .hud-bottom-panel .readout-error { margin: 0; color: #efca91; font-size: 11px; overflow-wrap: anywhere; }
@@ -149,6 +152,7 @@ dt { font-weight: 700; margin-top: 12px; }
 dd { color: #bed0da; margin: 3px 0 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .app { height: 100dvh; }
+  .hud-crosshair { display: block; }
   .layout { display: block; position: relative; flex: 1; min-height: 0; }
   .touring-panel, .touring-panel.is-collapsed, .development-panel, .development-panel.is-collapsed { width: auto; }
   .touring-panel { position: absolute; top: 0; left: 0; right: 0; z-index: 30; min-height: 160px; max-height: 75%; border-right: 0; border-bottom: 1px solid #344655; }

@@ -150,10 +150,6 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
 
   return (
     <div className="mobile-hud">
-      <div className="hud-crosshair">
-        <div className="crosshair-center">⊕</div>
-      </div>
-
       <div className="hud-bottom-panel">
         {surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
         {projectionError && <p className="readout-error" role="status">{projectionError}</p>}

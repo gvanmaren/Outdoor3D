@@ -96,7 +96,7 @@ export function App() {
           goToPlace={scene.goToPlace}
           navigationError={scene.navigationError}
         />
-        <div className="scene">
+        <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
           <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} />

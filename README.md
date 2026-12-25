@@ -34,6 +34,8 @@ Left-click a building or tree to highlight it in cyan and replace the readout wi
 
 On mobile, tap a building or tree to open the same scrollable attribute window above the HUD. Selection and highlighting use the same handler as desktop, with loading and error messages and a close button.
 
+Tap the mobile crosshair to enter the same 4x sight used by **Z**, without requiring mouse pointer lock. Drag the scene with one finger or the left mouse button to sweep the sight from a fixed camera position; use **+ / −** to change optical magnification. Tap the crosshair again to exit and restore the original camera position and field of view. Desktop **Z** retains its mouse-lock controls.
+
 The mobile crosshair HUD uses the same nearest-surface calculation as the mouse-pointer elevation readout, including building roofs/walls and trees. Its coordinates and absolute elevation refer to the nearest rendered surface, not a feature's source geometry or terrain behind it. Empty sky clears surface information; picking/projection failures are shown in the HUD. Updates react to camera, viewport and layer changes, with at most one hit test in flight.
 
 The desktop elevation readout's **Source** row identifies the layer supplying the nearest surface intersection, or **Terrain (Esri World Elevation)** for ground hits. It clears with the surface coordinates over empty sky or when the pointer leaves the map.
