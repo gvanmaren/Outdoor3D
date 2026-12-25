@@ -95,7 +95,7 @@ p { line-height: 1.45; }
 .readout-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #a7b3c1; font-weight: 600; }
 .readout-value { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
 .readout-value small { font-size: 13px; color: #a7b3c1; font-weight: 500; }
-.scene-readout.is-recalculating .readout-value, .scene-readout.is-recalculating .readout-grid dd, .hud-surface-row.is-recalculating { opacity: .55; }
+.hud-surface-row.is-recalculating { opacity: .55; }
 .scene-readout .readout-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 12px; }
 .readout-grid dt { color: #a7b3c1; font-weight: 400; margin: 0; }
 .readout-grid dd { color: #c9d2dc; margin: 0; text-align: right; }

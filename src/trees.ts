@@ -18,14 +18,30 @@ export function createTrees(view: SceneView, visible: boolean, status: (message:
   let layer: SceneLayer | undefined
   let loading = false
   let failure = ''
+  let statusMessagesEnabled = false
+  let previousStatus = ''
 
   function updateStatus() {
     if (signal.aborted) return
-    if (!group.visible) status('Enable to load hosted trees.')
-    else if (failure) status(`Trees unavailable: ${failure}`)
-    else if (view.scale > minScale) status('Zoom in or choose a place to see trees.')
-    else if (loading || !layer) status('Loading hosted trees…')
-    else status('Hosted tree scene layer initialized; detail changes with the view.')
+    let message = ''
+    if (group.visible && failure) message = `Trees unavailable: ${failure}`
+    else if (statusMessagesEnabled) {
+      if (!group.visible) message = 'Enable to load hosted trees.'
+      else if (view.scale > minScale) message = 'Zoom in or choose a place to see trees.'
+      else if (loading || !layer) message = 'Loading hosted trees…'
+      else message = 'Hosted tree scene layer initialized; detail changes with the view.'
+    }
+    if (message !== previousStatus) {
+      previousStatus = message
+      status(message)
+    }
+  }
+
+  function setStatusMessagesEnabled(enabled: boolean) {
+    statusMessagesEnabled = enabled
+    group.removeHandles('tree-status')
+    if (enabled) group.addHandles(watch(() => view.scale, updateStatus), 'tree-status')
+    updateStatus()
   }
 
   async function loadTrees() {
@@ -84,7 +100,7 @@ export function createTrees(view: SceneView, visible: boolean, status: (message:
   }
 
   group.addHandles(watch(
-    () => [group.visible, view.scale],
+    () => group.visible,
     () => {
       if (!group.visible) failure = ''
       else if (!layer && !loading && !failure) {
@@ -96,5 +112,5 @@ export function createTrees(view: SceneView, visible: boolean, status: (message:
     { initial: true },
   ))
   group.addHandles({ remove: () => controller.abort() })
-  return group
+  return { group, setStatusMessagesEnabled }
 }

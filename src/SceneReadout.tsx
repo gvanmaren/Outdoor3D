@@ -36,7 +36,6 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
   const [camera, setCamera] = useState<CameraInfo | null>(null)
   const [projectionError, setProjectionError] = useState('')
   const [surfaceError, setSurfaceError] = useState('')
-  const [recalculating, setRecalculating] = useState(false)
 
   useEffect(() => {
     if (is2D) clearSelection.current()
@@ -96,7 +95,6 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
       const target = scoped ? { x: scene.clientWidth / 2, y: scene.clientHeight / 2 } : cursor.current
       if (!target) {
         setPointer(null)
-        setRecalculating(false)
         return
       }
       const requestRevision = revision
@@ -117,14 +115,12 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
         }
       } finally {
         picking = false
-        if (active && revision === requestRevision) setRecalculating(false)
         if (active && revision !== requestRevision) schedule()
       }
     }
 
     function schedule() {
       revision++
-      if (!objectSelected && (scoped || cursor.current)) setRecalculating(true)
       if (!objectSelected && !picking && timer === undefined) timer = setTimeout(() => void update(), 100)
     }
     const move = (event: HTMLArcgisSceneElement['arcgisViewPointerMove']) => {
@@ -136,7 +132,6 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
       cursor.current = null
       setPointer(null)
       setSurfaceError('')
-      setRecalculating(false)
     }
     scene.addEventListener('arcgisViewPointerMove', move)
     scene.addEventListener('arcgisViewPointerLeave', leave)
@@ -182,9 +177,9 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
         </dl>
       </section>
     ) : (
-    <section className={`scene-readout${selectionError ? ' scene-readout-error' : ''}${recalculating ? ' is-recalculating' : ''}`} aria-label="Surface and camera coordinates" aria-live="off" aria-busy={recalculating}>
+    <section className={`scene-readout${selectionError ? ' scene-readout-error' : ''}`} aria-label="Surface and camera coordinates" aria-live="off">
       <div className="readout-main" title="Absolute elevation of the visible terrain, building or tree surface under the pointer">
-        <span className="readout-label">{recalculating ? 'Updating…' : 'Elevation'}</span>
+        <span className="readout-label">Elevation</span>
         <span className="readout-value">
           {pointer?.elevation != null ? metres.format(pointer.elevation) : '—'}<small> m</small>
         </span>

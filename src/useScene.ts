@@ -50,7 +50,7 @@ const initialStatus: Record<StatusKey, string> = {
   imagery: 'Waiting for scene',
   terrain: 'Loading Esri World Elevation',
   buildings: 'Checking tiles',
-  trees: 'Waiting for scene',
+  trees: '',
   placeNames: 'Waiting for scene',
 }
 
@@ -58,12 +58,13 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function useScene(recordActivity: (message: string) => void) {
+export function useScene(recordActivity: (message: string) => void, diagnosticMessages: boolean) {
   const container = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLArcgisSceneElement | null>(null)
   const terrainState = useRef<TerrainState>('pending')
   const layers = useRef<Partial<Record<LayerKey, Layer>>>({})
   const slopeLayer = useRef<SlopeOverlay | null>(null)
+  const treeStatusControl = useRef<((enabled: boolean) => void) | null>(null)
   const [statuses, setStatuses] = useState(initialStatus)
   const [ready, setReady] = useState(false)
   const [navigationError, setNavigationError] = useState('')
@@ -88,7 +89,7 @@ export function useScene(recordActivity: (message: string) => void) {
     let active = true
     let headingTimer: ReturnType<typeof setInterval> | undefined
     const update = (key: StatusKey, value: string) => {
-      if (active) setStatuses((current) => ({ ...current, [key]: value }))
+      if (active) setStatuses((current) => current[key] === value ? current : { ...current, [key]: value })
     }
     const scene = document.createElement('arcgis-scene')
     scene.popupDisabled = true
@@ -157,7 +158,9 @@ export function useScene(recordActivity: (message: string) => void) {
         outFields: ['*'],
         copyright: layerConfig.buildings.copyright,
       })
-      const trees = createTrees(scene.view, visibilityRef.current.trees, message => update('trees', message))
+      const treeLayer = createTrees(scene.view, visibilityRef.current.trees, message => update('trees', message))
+      const trees = treeLayer.group
+      treeStatusControl.current = treeLayer.setStatusMessagesEnabled
       const placeNames = createPlaceNames(visibilityRef.current.placeNames)
       const slope = new SlopeOverlay(message => { if (active) setSlopeError(message) })
       slopeLayer.current = slope
@@ -222,9 +225,14 @@ export function useScene(recordActivity: (message: string) => void) {
       terrainState.current = 'pending'
       layers.current = {}
       slopeLayer.current = null
+      treeStatusControl.current = null
       scene.remove()
     }
   }, [])
+
+  useEffect(() => {
+    if (ready) treeStatusControl.current?.(diagnosticMessages)
+  }, [ready, diagnosticMessages])
 
   useEffect(() => {
     const scene = sceneRef.current

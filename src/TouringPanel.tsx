@@ -25,6 +25,7 @@ export function TouringPanel({
   changeSlopeOpacity,
   ready,
   is2D,
+  diagnosticMessages,
   developerOpen,
   onDeveloperToggle,
   goToPlace,
@@ -41,6 +42,7 @@ export function TouringPanel({
   changeSlopeOpacity: (value: number) => void
   ready: boolean
   is2D: boolean
+  diagnosticMessages: boolean
   developerOpen: boolean
   onDeveloperToggle: (open: boolean) => void
   goToPlace: (place: typeof PLACES[number]) => Promise<void>
@@ -68,7 +70,7 @@ export function TouringPanel({
           <p className="touring-layer-status">3D buildings: {layerConfig.buildings.copyright}</p>
         )}
         {(statuses[key].toLowerCase().includes('unavailable') ||
-          (key === 'trees' && visibility.trees && statuses.trees.startsWith('Zoom in'))) && (
+          (diagnosticMessages && key === 'trees' && visibility.trees && statuses.trees.startsWith('Zoom in'))) && (
           <p className="touring-layer-status" role="status">{statuses[key]}</p>
         )}
         {key === 'terrain' && !visibility.terrain && (
@@ -142,7 +144,7 @@ export function TouringPanel({
                     ))}
                   </div>
                   {navigationError && <p className="warning" role="alert">{navigationError}</p>}
-                  {!ready && <p role="status">{statuses.scene}</p>}
+                  {!ready && (diagnosticMessages || statuses.scene.toLowerCase().includes('unavailable')) && <p role="status">{statuses.scene}</p>}
                 </section>
               )}
               {item === 'Layers' && (

@@ -20,15 +20,16 @@ export function App() {
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenPending, setFullscreenPending] = useState(false)
   const [fullscreenError, setFullscreenError] = useState('')
-  const [activity, setActivity] = useState<Activity[]>(() => [{
-    id: 0, time: new Date().toISOString(), message: 'Starting Outdoor3D and creating the 3D scene.',
-  }])
+  const [diagnosticMessages, setDiagnosticMessages] = useState(false)
+  const diagnosticMessagesRef = useRef(false)
+  const [activity, setActivity] = useState<Activity[]>([])
   const activityId = useRef(0)
   const recordActivity = useCallback((message: string) => {
+    if (!diagnosticMessagesRef.current) return
     const entry = { id: ++activityId.current, time: new Date().toISOString(), message }
     setActivity(current => [...current.slice(-199), entry])
   }, [])
-  const scene = useScene(recordActivity)
+  const scene = useScene(recordActivity, diagnosticMessages)
   const terrainState = scene.visibility.terrain ? scene.terrainState.current : 'disabled'
   const [panel, setPanel] = useState<Panel>('options')
   const [scoped, setScoped] = useState(false)
@@ -83,11 +84,12 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    if (!diagnosticMessages) return
     for (const [key, message] of Object.entries(scene.statuses)) {
-      if (previousStatuses.current[key] !== message) recordActivity(`${key}: ${message}`)
+      if (message && previousStatuses.current[key] !== message) recordActivity(`${key}: ${message}`)
     }
     previousStatuses.current = scene.statuses
-  }, [scene.statuses, recordActivity])
+  }, [scene.statuses, recordActivity, diagnosticMessages])
 
   useEffect(() => {
     if (scene.navigationError) recordActivity(scene.navigationError)
@@ -163,6 +165,7 @@ export function App() {
           changeSlopeOpacity={scene.changeSlopeOpacity}
           ready={scene.ready && !scene.modeChanging}
           is2D={scene.is2D}
+          diagnosticMessages={diagnosticMessages}
           developerOpen={developmentOpen}
           onDeveloperToggle={setDevelopmentOpen}
           goToPlace={scene.goToPlace}
@@ -223,6 +226,13 @@ export function App() {
             {panel === 'diagnostics' && (
               <section aria-labelledby="diagnostics-heading">
                 <h2 id="diagnostics-heading">Activity log</h2>
+                <div className="layer">
+                  <label><input type="checkbox" checked={diagnosticMessages} onChange={(event) => {
+                    diagnosticMessagesRef.current = event.target.checked
+                    setDiagnosticMessages(event.target.checked)
+                  }} /> Diagnostic messages</label>
+                  <p>Enable routine status messages and Activity logging. Off by default; errors and essential indicators remain visible.</p>
+                </div>
                 <p>Startup, layer status, user actions and errors. Latest 200 entries, oldest first; retained until reload.</p>
                 <div className="activity-log" role="log" aria-label="Application activity" tabIndex={0}>
                   <ol>
