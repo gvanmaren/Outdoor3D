@@ -114,7 +114,11 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         void select({ x: scene.clientWidth / 2, y: scene.clientHeight / 2 })
       }
     }
+    const sightFire = () => {
+      if (scopedRef.current) void select({ x: scene.clientWidth / 2, y: scene.clientHeight / 2 })
+    }
     scene.addEventListener('arcgisViewClick', click)
+    scene.addEventListener('sight-fire', sightFire)
     document.addEventListener('pointerdown', fire, true)
     return () => {
       active = false
@@ -124,6 +128,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       selected.current = null
       clearSelection.current = () => {}
       scene.removeEventListener('arcgisViewClick', click)
+      scene.removeEventListener('sight-fire', sightFire)
       document.removeEventListener('pointerdown', fire, true)
     }
   }, [sceneRef, ready])

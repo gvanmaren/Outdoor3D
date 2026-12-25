@@ -33,7 +33,7 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
     } | null = null
     let sightFov: number | null = null
     let unlocked = false
-    let pointer: { id: number; x: number; y: number } | null = null
+    let pointer: { id: number; x: number; y: number; startX: number; startY: number; dragged: boolean } | null = null
     setEnabled(false)
     onEnabledChange(false)
 
@@ -194,18 +194,35 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
           event.composedPath().some(target => target instanceof Element && target.matches('button')) ||
           event.target.closest('.scene-readout-selected')) return
       event.preventDefault()
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      pointer = {
+        id: event.pointerId, x: event.clientX, y: event.clientY,
+        startX: event.clientX, startY: event.clientY, dragged: false,
+      }
     }
     const pointerMove = (event: PointerEvent) => {
       if (!pointer || pointer.id !== event.pointerId) return
       event.preventDefault()
       movementX += event.clientX - pointer.x
       movementY += event.clientY - pointer.y
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }
+      pointer = {
+        ...pointer, x: event.clientX, y: event.clientY,
+        dragged: pointer.dragged || Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 6,
+      }
       if (frame === undefined && (movementX || movementY)) frame = requestAnimationFrame(aim)
     }
     const pointerEnd = (event: PointerEvent) => {
-      if (pointer?.id === event.pointerId) pointer = null
+      if (pointer?.id !== event.pointerId) return
+      const pressed = pointer
+      pointer = null
+      if (event.type === 'pointercancel' || pressed.dragged ||
+          Math.hypot(event.clientX - pressed.startX, event.clientY - pressed.startY) > 6) return
+      const bounds = scene.getBoundingClientRect()
+      const radius = Math.min(scene.clientWidth, scene.clientHeight) * 0.41
+      const withinScope = (x: number, y: number) =>
+        Math.hypot(x - bounds.left - scene.clientWidth / 2, y - bounds.top - scene.clientHeight / 2) <= radius
+      if (withinScope(pressed.startX, pressed.startY) && withinScope(event.clientX, event.clientY)) {
+        scene.dispatchEvent(new Event('sight-fire'))
+      }
     }
     const blockNavigation = (event: Event) => {
       if (!savedView || (!unlocked && document.pointerLockElement !== scene)) return
@@ -266,13 +283,20 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
               <span className="sight-magnification">{magnification.toFixed(1)}x</span>
             </div>
           </div>
-          <div className="sight-status" role="status">
-            {magnification.toFixed(1)}x · {touchMode ? 'Drag to aim · + / − to zoom · Tap crosshair to exit' : 'Mouse to aim · Wheel to zoom · Z / Esc to exit'}
-          </div>
-          {touchMode && (
-            <div className="sight-controls" aria-label="Sight zoom">
-              <button type="button" aria-label="Zoom sight in" onClick={() => changeZoom.current(-150)}>+</button>
-              <button type="button" aria-label="Zoom sight out" onClick={() => changeZoom.current(150)}>−</button>
+          {touchMode ? (
+            <div className="sight-mobile-tools">
+              <div className="sight-controls" aria-label="Sight zoom">
+                <button type="button" aria-label="Zoom sight in" onClick={() => changeZoom.current(-150)}>+</button>
+                <button type="button" aria-label="Close sight mode" onClick={() => toggleSight.current()}>×</button>
+                <button type="button" aria-label="Zoom sight out" onClick={() => changeZoom.current(150)}>−</button>
+              </div>
+              <div className="sight-status" role="status">
+                {magnification.toFixed(1)}x · Drag to aim · Tap scope to select · + / − to zoom
+              </div>
+            </div>
+          ) : (
+            <div className="sight-status" role="status">
+              {magnification.toFixed(1)}x · Mouse to aim · Wheel to zoom · Z / Esc to exit
             </div>
           )}
         </>
