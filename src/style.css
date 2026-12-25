@@ -115,11 +115,16 @@ arcgis-zoom, arcgis-home, arcgis-expand {
 .crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; color: rgba(210, 210, 210, 0.9); text-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 .hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .9); border-top: 2px solid #79c5ed; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 25%; overflow-y: auto; }
 .hud-bottom-panel .readout-error { margin: 0; color: #efca91; font-size: 11px; overflow-wrap: anywhere; }
-.hud-info-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 11px; }
+.hud-info-row { display: flex; gap: 12px; flex-wrap: nowrap; align-items: baseline; font-size: 11px; line-height: 16px; min-height: 16px; }
 .hud-item { display: flex; gap: 6px; align-items: baseline; }
 .hud-label { color: #79c5ed; font-weight: 600; letter-spacing: .05em; white-space: nowrap; min-width: 35px; }
 .hud-value { color: #e5eef5; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 .hud-object { flex: 1; }
+.hud-surface-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; }
+.hud-surface-row .hud-object { min-width: 0; }
+.hud-source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-object .hud-value:not(.hud-source-name) { flex-shrink: 0; }
+.hud-layer-icon { flex-shrink: 0; align-self: center; color: #79c5ed; }
 .sidebar { overflow: auto; background: #192936; }
 .development-panel { width: 370px; border-left: 1px solid #344655; }
 .development-panel.is-collapsed { width: 52px; }
