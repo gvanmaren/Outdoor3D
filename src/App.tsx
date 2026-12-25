@@ -22,7 +22,7 @@ export function App() {
     <main className="app">
       <header className="app-header">
         <div>
-          <h1>Firn <span>ArcGIS development app</span></h1>
+          <h1>Outdoor3D <span>ArcGIS development app</span></h1>
           <p>Experimental · Not for route planning or avalanche decisions</p>
         </div>
       </header>

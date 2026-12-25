@@ -15,7 +15,6 @@ import TileLayer from '@arcgis/core/layers/TileLayer.js'
 import UniqueValueRenderer from '@arcgis/core/renderers/UniqueValueRenderer.js'
 import MeshSymbol3D from '@arcgis/core/symbols/MeshSymbol3D.js'
 import SnowyWeather from '@arcgis/core/views/3d/environment/SnowyWeather.js'
-import { resolveBuildingSource } from './buildingSource'
 import { createImageryLayer } from './imagery'
 import { layerConfig } from './layerConfig'
 import { isNavigationAbort } from './navigation'
@@ -107,9 +106,8 @@ export function useScene() {
       setSceneBrightness(brightnessRef.current)
       setReady(true)
       update('scene', 'Ready — see terrain status for ground elevation.')
-      const buildingPath = resolveBuildingSource(layerConfig.buildings.url).proxyLayerPath
       const buildings = new SceneLayer({
-        url: `${location.origin}${buildingPath}`,
+        url: layerConfig.buildings.url,
         title: '3D buildings',
         visible: visibilityRef.current.buildings,
         popupEnabled: false,
@@ -126,22 +124,16 @@ export function useScene() {
         update('placeNames', 'Local swisstopo names and curated places initialized.')
       }).catch((error: unknown) => update('placeNames', `Unavailable: ${errorMessage(error)}`))
       void (async () => {
-        const response = await fetch(`${buildingPath}?f=json`)
-        if (!response.ok) {
-          const value: unknown = await response.json()
-          const detail = typeof value === 'object' && value !== null && 'error' in value && typeof value.error === 'string'
-            ? value.error : `HTTP ${response.status}`
-          throw new Error(detail)
-        }
         await buildings.load()
         if (!active) return
         let stylingStatus = 'using service styling'
         if (layerConfig.buildings.styling === 'swiss') {
           const originalRenderer = buildings.renderer
-          if (buildings.fields.some(field => field.name === 'DACH') &&
+          const roofField = buildings.fields.find(field => field.name.toLowerCase() === 'dach')
+          if (roofField &&
               originalRenderer?.type === 'simple' && originalRenderer.symbol?.type === 'mesh-3d') {
             buildings.renderer = new UniqueValueRenderer({
-              field: 'DACH',
+              field: roofField.name,
               defaultSymbol: originalRenderer.symbol.clone(),
               uniqueValueInfos: [{
                 value: 0,

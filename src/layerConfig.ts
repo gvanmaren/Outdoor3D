@@ -19,7 +19,7 @@ export const layerConfig: {
     },
   },
   buildings: {
-    url: 'https://tiles.arcgis.com/tiles/oPre3pOfRfefL8y0/arcgis/rest/services/swissbuildings3D/SceneServer/layers/0',
+    url: 'https://services6.arcgis.com/oQnbmhWcCuy4gMUa/arcgis/rest/services/Swiss__buildings_firn_wm/SceneServer/layers/0',
     styling: 'swiss',
     copyright: '© swisstopo',
   },
