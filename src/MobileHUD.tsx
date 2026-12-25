@@ -167,82 +167,67 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
         <div className="crosshair-center">⊕</div>
       </div>
 
-      <div className="hud-top-left">
-        <div className="hud-panel">
-          <div className="hud-row">
+      <div className="hud-bottom-panel">
+        <div className="hud-info-row">
+          <div className="hud-item">
             <span className="hud-label">ALT</span>
             <span className="hud-value">
               {hudData.altitude != null ? `${metres.format(Math.round(hudData.altitude))} m` : '—'}
             </span>
           </div>
-          <div className="hud-row">
+          <div className="hud-item">
             <span className="hud-label">HDG</span>
             <span className="hud-value">
               {hudData.heading != null ? `${degrees.format(hudData.heading)}°` : '—'}
             </span>
           </div>
-        </div>
-      </div>
-
-      <div className="hud-top-right">
-        <div className="hud-panel">
-          <div className="hud-row">
+          <div className="hud-item">
             <span className="hud-label">PIT</span>
             <span className="hud-value">
               {hudData.pitch != null ? `${degrees.format(hudData.pitch)}°` : '—'}
             </span>
           </div>
-          <div className="hud-row">
+          <div className="hud-item">
             <span className="hud-label">ROL</span>
             <span className="hud-value">
               {hudData.roll != null ? `${degrees.format(hudData.roll)}°` : '—'}
             </span>
           </div>
         </div>
-      </div>
 
-      <div className="hud-bottom-center">
-        <div className="hud-panel">
-          {hudData.latitude != null && hudData.longitude != null && (
-            <>
-              <div className="hud-row">
-                <span className="hud-label">LAT</span>
-                <span className="hud-value">{coords.format(hudData.latitude)}</span>
+        {hudData.latitude != null && hudData.longitude != null && (
+          <div className="hud-info-row">
+            <div className="hud-item">
+              <span className="hud-label">LAT</span>
+              <span className="hud-value">{coords.format(hudData.latitude)}</span>
+            </div>
+            <div className="hud-item">
+              <span className="hud-label">LON</span>
+              <span className="hud-value">{coords.format(hudData.longitude)}</span>
+            </div>
+            {hudData.lv95 && (
+              <>
+                <div className="hud-item">
+                  <span className="hud-label">E</span>
+                  <span className="hud-value">{metres.format(hudData.lv95.e)}</span>
+                </div>
+                <div className="hud-item">
+                  <span className="hud-label">N</span>
+                  <span className="hud-value">{metres.format(hudData.lv95.n)}</span>
+                </div>
+              </>
+            )}
+            {hudData.objectType && (
+              <div className="hud-item hud-object">
+                <span className="hud-label">{hudData.objectType}</span>
+                {hudData.objectName && <span className="hud-value">{hudData.objectName}</span>}
+                {hudData.elevation != null && (
+                  <span className="hud-value">{metres.format(Math.round(hudData.elevation))} m</span>
+                )}
               </div>
-              <div className="hud-row">
-                <span className="hud-label">LON</span>
-                <span className="hud-value">{coords.format(hudData.longitude)}</span>
-              </div>
-              {hudData.lv95 && (
-                <>
-                  <div className="hud-row">
-                    <span className="hud-label">LV95 E</span>
-                    <span className="hud-value">{metres.format(hudData.lv95.e)}</span>
-                  </div>
-                  <div className="hud-row">
-                    <span className="hud-label">LV95 N</span>
-                    <span className="hud-value">{metres.format(hudData.lv95.n)}</span>
-                  </div>
-                </>
-              )}
-              {hudData.objectType && (
-                <>
-                  <div className="hud-divider"></div>
-                  <div className="hud-row">
-                    <span className="hud-label">{hudData.objectType}</span>
-                    {hudData.objectName && <span className="hud-value">{hudData.objectName}</span>}
-                  </div>
-                  {hudData.elevation != null && (
-                    <div className="hud-row">
-                      <span className="hud-label">ELEV</span>
-                      <span className="hud-value">{metres.format(Math.round(hudData.elevation))} m</span>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
