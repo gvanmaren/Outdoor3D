@@ -103,8 +103,8 @@ arcgis-daylight { max-width: calc(100vw - 70px); }
 @media (max-width: 760px) {
   .mobile-hud { display: flex; flex-direction: column; }
 }
-.hud-crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border: 2px solid #79c5ed; border-radius: 50%; pointer-events: none; }
-.crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 20px; color: #79c5ed; }
+.hud-crosshair { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; border: 1px solid rgba(121, 197, 237, 0.4); border-radius: 50%; pointer-events: none; }
+.crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 14px; color: rgba(121, 197, 237, 0.5); }
 .hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .9); border-top: 2px solid #79c5ed; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 25%; overflow-y: auto; }
 .hud-info-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 11px; }
 .hud-item { display: flex; gap: 6px; align-items: baseline; }
