@@ -25,8 +25,17 @@ export function App() {
   const scene = useScene(recordActivity)
   const [panel, setPanel] = useState<Panel>('options')
   const [scoped, setScoped] = useState(false)
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
   const previousStatuses = useRef<Record<string, string>>({})
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 760px)')
+    const changed = () => setMobile(query.matches)
+    query.addEventListener('change', changed)
+    changed()
+    return () => query.removeEventListener('change', changed)
+  }, [])
 
   useEffect(() => {
     for (const [key, message] of Object.entries(scene.statuses)) {
@@ -99,8 +108,8 @@ export function App() {
         <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
           <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} />
-          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} />
+          <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} />
         </div>
         <aside className={`sidebar development-panel${developmentOpen ? '' : ' is-collapsed'}`} aria-label="Development tools">
           <button

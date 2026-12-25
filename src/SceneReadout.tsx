@@ -21,12 +21,13 @@ type Props = {
   ready: boolean
   terrainState: TerrainState
   scoped: boolean
+  mobile: boolean
 }
 
 const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
-export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
+export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: Props) {
   const { selection, selectionError, shotRef, clearSelection } = useObjectSelection(sceneRef, ready, scoped)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
@@ -37,7 +38,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
 
   useEffect(() => {
     const scene = sceneRef.current
-    if (!scene || !ready) return
+    if (!scene || !ready || mobile) return
     if (!scene.map?.ground) {
       setSurfaceError('The scene ground is unavailable; pointer coordinates cannot be displayed.')
       return
@@ -148,7 +149,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped }: Props) {
       scene.removeEventListener('arcgisViewPointerMove', move)
       scene.removeEventListener('arcgisViewPointerLeave', leave)
     }
-  }, [sceneRef, ready, terrainState, objectSelected, scoped])
+  }, [sceneRef, ready, terrainState, objectSelected, scoped, mobile])
 
   const readout = selection ? (
       <section className="scene-readout scene-readout-selected" aria-label="Selected object attributes" aria-live="polite">

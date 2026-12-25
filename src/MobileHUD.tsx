@@ -5,11 +5,11 @@ import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
 import { PLACE_NAMES_LAYER_ID } from './placeNames'
 
 type HUDData = {
-  heading: number | null
-  pitch: number | null
-  latitude: number | null
-  longitude: number | null
-  elevation: number | null
+  heading: string
+  pitch: string
+  latitude: string
+  longitude: string
+  elevation: string
   objectName: string | null
 }
 
@@ -17,40 +17,68 @@ type Props = {
   sceneRef: RefObject<HTMLArcgisSceneElement | null>
   ready: boolean
   terrainState: TerrainState
+  mobile: boolean
+  scoped: boolean
 }
 
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 const degrees = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 1 })
-const coords = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 4 })
+const coords = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
 
-export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
+export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Props) {
   const [hudData, setHudData] = useState<HUDData>({
-    heading: null,
-    pitch: null,
-    latitude: null,
-    longitude: null,
-    elevation: null,
+    heading: '—',
+    pitch: '—',
+    latitude: '—',
+    longitude: '—',
+    elevation: '—',
     objectName: null,
   })
   const [surfaceError, setSurfaceError] = useState('')
 
   useEffect(() => {
-    const scene = sceneRef.current
-    if (!scene || !ready || !scene.view) return
+    const element = sceneRef.current
+    if (!element || !ready || !element.view || !mobile) return
+    const scene = element
 
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    let orientationTimer: ReturnType<typeof setTimeout> | undefined
     let picking = false
     let revision = 0
+    let dirty = false
+    let lastMovement = performance.now()
+    let lastPick = -Infinity
+    let lastOrientation = -Infinity
+
+    const updateOrientation = () => {
+      orientationTimer = undefined
+      if (!active || !scene.camera) return
+      lastOrientation = performance.now()
+      const heading = `${degrees.format(scene.camera.heading)}°`
+      const pitch = `${degrees.format(scene.camera.tilt - 90)}°`
+      setHudData(current => current.heading === heading && current.pitch === pitch
+        ? current : { ...current, heading, pitch })
+    }
+
+    function schedule() {
+      if (!active || !dirty || picking || timer !== undefined || !scene.view.ready ||
+          (!scoped && (!scene.view.stationary || scene.view.interacting))) return
+      const now = performance.now()
+      const delay = Math.max(0, lastPick + 350 - now, scoped ? 0 : lastMovement + 200 - now)
+      timer = setTimeout(() => void updateHUD(), delay)
+    }
 
     const updateHUD = async () => {
       timer = undefined
       if (!active || !scene.view.ready || !scene.camera) return
+      if (!scoped && (!scene.view.stationary || scene.view.interacting)) return
       const requestRevision = revision
+      dirty = false
       picking = true
+      lastPick = performance.now()
 
       try {
-        const camera = scene.camera
         const centerScreenPoint = {
           x: scene.clientWidth / 2,
           y: scene.clientHeight / 2,
@@ -69,47 +97,77 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
         }
         const elevation = terrainState === 'ready' && point?.z != null && Number.isFinite(point.z) ? point.z : null
         const objectName = object ? object.layer.title || object.layer.id : point ? 'Esri World Elevation' : null
+        const latitudeText = latitude != null ? `${coords.format(latitude)}°` : '—'
+        const longitudeText = longitude != null ? `${coords.format(longitude)}°` : '—'
+        const elevationText = elevation != null ? `${metres.format(Math.round(elevation))} m` : '—'
 
         setSurfaceError('')
-        setHudData({
-          heading: camera.heading,
-          pitch: camera.tilt - 90,
-          latitude,
-          longitude,
-          elevation,
-          objectName,
-        })
+        setHudData(current => current.latitude === latitudeText && current.longitude === longitudeText &&
+          current.elevation === elevationText && current.objectName === objectName ? current : {
+            ...current, latitude: latitudeText, longitude: longitudeText, elevation: elevationText, objectName,
+          })
       } catch (error) {
         if (active && revision === requestRevision) {
           setSurfaceError(`Surface elevation unavailable: ${error instanceof Error ? error.message : String(error)}`)
-          setHudData(current => ({
-            ...current, latitude: null, longitude: null, elevation: null, objectName: null,
-          }))
+          setHudData(current => current.latitude === '—' && current.longitude === '—' &&
+            current.elevation === '—' && current.objectName === null ? current : {
+              ...current, latitude: '—', longitude: '—', elevation: '—', objectName: null,
+            })
         }
       } finally {
         picking = false
-        if (active && revision !== requestRevision) schedule()
+        schedule()
       }
     }
 
-    function schedule() {
-      revision++
-      if (!picking && timer === undefined) timer = setTimeout(() => void updateHUD(), 100)
-    }
     const watchCamera = reactiveUtils.watch(
       () => [scene.camera?.position?.x, scene.camera?.position?.y, scene.camera?.position?.z,
-        scene.camera?.heading, scene.camera?.tilt, scene.camera?.fov, scene.updating, scene.view.ready,
+        scene.camera?.heading, scene.camera?.tilt, scene.camera?.fov],
+      () => {
+        if (orientationTimer === undefined) {
+          const delay = lastOrientation + 100 - performance.now()
+          if (delay <= 0) updateOrientation()
+          else orientationTimer = setTimeout(updateOrientation, delay)
+        }
+        dirty = true
+        lastMovement = performance.now()
+        if (!scoped) {
+          revision++
+          if (timer !== undefined) clearTimeout(timer)
+          timer = undefined
+        }
+        schedule()
+      },
+      { initial: true },
+    )
+    const watchSurface = reactiveUtils.watch(
+      () => [scene.view.stationary, scene.view.interacting, scene.view.ready, scene.updating,
         scene.view.width, scene.view.height, scene.map?.allLayers.map(layer => layer.visible).join(',')],
-      schedule,
+      (current, previous) => {
+        const [, , viewReady, , width, height, layers] = current
+        const resourcesChanged = !previous || viewReady !== previous[2] || width !== previous[4] ||
+          height !== previous[5] || layers !== previous[6]
+        if (!scoped || resourcesChanged) revision++
+        dirty = true
+        const motionChanged = previous && (current[0] !== previous[0] || current[1] !== previous[1])
+        if (!scoped && (!scene.view.stationary || scene.view.interacting || motionChanged)) {
+          lastMovement = performance.now()
+          if (timer !== undefined) clearTimeout(timer)
+          timer = undefined
+        }
+        schedule()
+      },
       { initial: true },
     )
 
     return () => {
       active = false
       if (timer !== undefined) clearTimeout(timer)
+      if (orientationTimer !== undefined) clearTimeout(orientationTimer)
       watchCamera.remove()
+      watchSurface.remove()
     }
-  }, [sceneRef, ready, terrainState])
+  }, [sceneRef, ready, terrainState, mobile, scoped])
 
   return (
     <div className="mobile-hud">
@@ -121,14 +179,14 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
             <path d="M12 2v6m0 8v6M2 12h6m8 0h6" />
           </svg>
           <div className="hud-item" role="group" aria-label="Latitude" title="Latitude">
-            <span className="hud-value">{hudData.latitude != null ? `${coords.format(hudData.latitude)}°` : '—'}</span>
+            <span className="hud-value">{hudData.latitude}</span>
           </div>
           <div className="hud-item" role="group" aria-label="Longitude" title="Longitude">
-            <span className="hud-value">{hudData.longitude != null ? `${coords.format(hudData.longitude)}°` : '—'}</span>
+            <span className="hud-value">{hudData.longitude}</span>
           </div>
           <div className="hud-item hud-object">
             <span className="hud-value">
-              {hudData.elevation != null ? `${metres.format(Math.round(hudData.elevation))} m` : '—'}
+              {hudData.elevation}
             </span>
             <span className="hud-value hud-source-name" title={hudData.objectName ?? undefined}>({hudData.objectName ?? '—'})</span>
           </div>
@@ -137,13 +195,13 @@ export function MobileHUD({ sceneRef, ready, terrainState }: Props) {
           <div className="hud-item">
             <span className="hud-label">HDG</span>
             <span className="hud-value">
-              {hudData.heading != null ? `${degrees.format(hudData.heading)}°` : '—'}
+              {hudData.heading}
             </span>
           </div>
           <div className="hud-item">
             <span className="hud-label">PIT</span>
             <span className="hud-value">
-              {hudData.pitch != null ? `${degrees.format(hudData.pitch)}°` : '—'}
+              {hudData.pitch}
             </span>
           </div>
         </div>
