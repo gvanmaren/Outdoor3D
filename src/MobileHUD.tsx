@@ -35,6 +35,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
     objectName: null,
   })
   const [surfaceError, setSurfaceError] = useState('')
+  const [recalculating, setRecalculating] = useState(false)
 
   useEffect(() => {
     const element = sceneRef.current
@@ -116,6 +117,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
         }
       } finally {
         picking = false
+        if (active && revision === requestRevision && !dirty) setRecalculating(false)
         schedule()
       }
     }
@@ -130,6 +132,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
           else orientationTimer = setTimeout(updateOrientation, delay)
         }
         dirty = true
+        setRecalculating(true)
         lastMovement = performance.now()
         if (!scoped) {
           revision++
@@ -149,6 +152,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
           height !== previous[5] || layers !== previous[6]
         if (!scoped || resourcesChanged) revision++
         dirty = true
+        setRecalculating(true)
         const motionChanged = previous && (current[0] !== previous[0] || current[1] !== previous[1])
         if (!scoped && (!scene.view.stationary || scene.view.interacting || motionChanged)) {
           lastMovement = performance.now()
@@ -173,7 +177,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
     <div className="mobile-hud">
       <div className="hud-bottom-panel">
         {surfaceError && <p className="readout-error" role="status">{surfaceError}</p>}
-        <div className="hud-info-row hud-surface-row">
+        <div className={`hud-info-row hud-surface-row${recalculating ? ' is-recalculating' : ''}`} aria-busy={recalculating}>
           <svg className="hud-layer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="8" />
             <path d="M12 2v6m0 8v6M2 12h6m8 0h6" />
@@ -204,6 +208,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped }: Pro
               {hudData.pitch}
             </span>
           </div>
+          <span className="hud-update-status" role="status">{recalculating ? 'Updating…' : ''}</span>
         </div>
       </div>
     </div>

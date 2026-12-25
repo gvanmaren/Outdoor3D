@@ -22,12 +22,13 @@ type Props = {
   terrainState: TerrainState
   scoped: boolean
   mobile: boolean
+  is2D: boolean
 }
 
 const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
-export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: Props) {
+export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D }: Props) {
   const { selection, selectionError, shotRef, clearSelection } = useObjectSelection(sceneRef, ready, scoped)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
@@ -35,6 +36,11 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
   const [camera, setCamera] = useState<CameraInfo | null>(null)
   const [projectionError, setProjectionError] = useState('')
   const [surfaceError, setSurfaceError] = useState('')
+  const [recalculating, setRecalculating] = useState(false)
+
+  useEffect(() => {
+    if (is2D) clearSelection.current()
+  }, [is2D, clearSelection])
 
   useEffect(() => {
     const scene = sceneRef.current
@@ -90,6 +96,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
       const target = scoped ? { x: scene.clientWidth / 2, y: scene.clientHeight / 2 } : cursor.current
       if (!target) {
         setPointer(null)
+        setRecalculating(false)
         return
       }
       const requestRevision = revision
@@ -110,12 +117,14 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
         }
       } finally {
         picking = false
+        if (active && revision === requestRevision) setRecalculating(false)
         if (active && revision !== requestRevision) schedule()
       }
     }
 
     function schedule() {
       revision++
+      if (!objectSelected && (scoped || cursor.current)) setRecalculating(true)
       if (!objectSelected && !picking && timer === undefined) timer = setTimeout(() => void update(), 100)
     }
     const move = (event: HTMLArcgisSceneElement['arcgisViewPointerMove']) => {
@@ -127,6 +136,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
       cursor.current = null
       setPointer(null)
       setSurfaceError('')
+      setRecalculating(false)
     }
     scene.addEventListener('arcgisViewPointerMove', move)
     scene.addEventListener('arcgisViewPointerLeave', leave)
@@ -149,7 +159,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
       scene.removeEventListener('arcgisViewPointerMove', move)
       scene.removeEventListener('arcgisViewPointerLeave', leave)
     }
-  }, [sceneRef, ready, terrainState, objectSelected, scoped, mobile])
+  }, [sceneRef, ready, terrainState, objectSelected, scoped, mobile, is2D])
 
   const readout = selection ? (
       <section className="scene-readout scene-readout-selected" aria-label="Selected object attributes" aria-live="polite">
@@ -172,9 +182,9 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile }: 
         </dl>
       </section>
     ) : (
-    <section className={`scene-readout${selectionError ? ' scene-readout-error' : ''}`} aria-label="Surface and camera coordinates" aria-live="off">
+    <section className={`scene-readout${selectionError ? ' scene-readout-error' : ''}${recalculating ? ' is-recalculating' : ''}`} aria-label="Surface and camera coordinates" aria-live="off" aria-busy={recalculating}>
       <div className="readout-main" title="Absolute elevation of the visible terrain, building or tree surface under the pointer">
-        <span className="readout-label">Elevation</span>
+        <span className="readout-label">{recalculating ? 'Updating…' : 'Elevation'}</span>
         <span className="readout-value">
           {pointer?.elevation != null ? metres.format(pointer.elevation) : '—'}<small> m</small>
         </span>

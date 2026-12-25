@@ -24,6 +24,7 @@ export function TouringPanel({
   setSlopeVisibility,
   changeSlopeOpacity,
   ready,
+  is2D,
   developerOpen,
   onDeveloperToggle,
   goToPlace,
@@ -39,6 +40,7 @@ export function TouringPanel({
   setSlopeVisibility: (visible: boolean) => void
   changeSlopeOpacity: (value: number) => void
   ready: boolean
+  is2D: boolean
   developerOpen: boolean
   onDeveloperToggle: (open: boolean) => void
   goToPlace: (place: typeof PLACES[number]) => Promise<void>
@@ -150,6 +152,7 @@ export function TouringPanel({
                             type="checkbox"
                             role="switch"
                             checked={visibility[key]}
+                            disabled={!ready || (is2D && (key === 'buildings' || key === 'trees'))}
                             onChange={(event) => setLayerVisibility(key, event.target.checked)}
                           />
                           <span className="touring-switch" aria-hidden="true" />

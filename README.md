@@ -1,4 +1,4 @@
-# Outdoor3D ArcGIS development app
+# ArcGIS Outdoors 3D
 
 This is a separate, development-only ArcGIS app foundation. The original Firn application remains in `D:\GitHub\firn`. This Outdoor3D app is not suitable for route planning or avalanche decisions.
 
@@ -17,6 +17,12 @@ Open http://127.0.0.1:5173/. Vite fails to start if port 5173 is already in use 
 The left touring panel opens on **Routes**. Its **Places** tab contains named locations to fly to, with loading status and navigation errors. **Routes** and **Snow** are empty for now. **Layers** contains a slope-steepness overlay in Avalanche terrain, empty Lifts & railways and Base map groups, plus Display switches for place names, hosted buildings and trees. Development tools contains **Options** for underground inspection and scene brightness, plus **Diagnostics**; place navigation and map-layer switches are in the touring panel only.
 
 On mobile, both panels overlay the scene without resizing it. Close Touring to reveal the hamburger on the left and developer access on the right. Either panel opens with a header close control; closing Development tools restores the collapsed navigation controls. Tall panel content scrolls.
+
+Use the fullscreen button in the header on desktop or mobile to expand the whole app, including its panels and HUD. Click it again to exit; the browser's fullscreen exit control or **Escape** also restores the normal layout. Fullscreen requires browser support (iOS Safari may not support it). Unsupported or denied requests display an error beneath the header and in the Activity log.
+
+The bottom-left **2D / 3D** button smoothly switches the existing scene to an overhead view with buildings/trees hidden. Both directions preserve the current map rotation. Terrain stays enabled so surface elevation readouts continue to work. Pan, zoom and rotation remain available: right-drag on desktop or twist with two fingers on mobile to rotate. Tilting, sight mode, and the building/tree switches are disabled in 2D. Places also navigate overhead and preserve the current rotation. Returning to 3D keeps the location and scale explored in 2D, restores the previous 3D tilt, and restores building/tree visibility and underground settings. Exit sight mode before switching. The mobile toggle sits above the two-row HUD.
+
+The semi-transparent bottom-right compass shows north and the current heading in degrees clockwise from north in both 2D and 3D, on desktop and mobile. It sits above the mobile HUD and below the desktop readout. Click or tap it to face north. Its numeric heading updates at most ten times per second without surface picking or React rerenders.
 
 **Development tools → Diagnostics** shows a scrollable **Activity log** with timestamps for startup, layer status, navigation, settings, panel controls, map pointer interactions and reported errors. It retains the latest 200 entries in chronological order until reload. It is an in-app event history, not a capture of every SDK/network or browser-console message.
 
@@ -39,6 +45,8 @@ Tap the mobile crosshair to enter the same 4x sight used by **Z**, without requi
 The mobile crosshair HUD uses the same nearest-surface calculation as the mouse-pointer elevation readout, including building roofs/walls and trees. It omits projected LV95 coordinates and building/tree type prefixes. Its coordinates and absolute elevation refer to the nearest rendered surface, not a feature's source geometry or terrain behind it. Empty sky clears surface information; picking failures are shown in the HUD. Surface picking pauses during normal navigation and resumes about 200 ms after movement settles. Scope aiming keeps surface updates at most once every 350 ms, with at most one hit test in flight. Heading and pitch update independently, at most ten times per second. Unchanged displayed values do not rerender the HUD, and the hidden desktop readout does not pick on mobile.
 
 The mobile HUD's first row shows the crosshairs icon, latitude and longitude in decimal degrees (°) with exactly four decimal places and no visible labels, then surface elevation and source layer in brackets. Coordinate labels remain available to assistive technology and in tooltips. The second row shows heading and pitch; camera altitude and roll are omitted. Long layer names are ellipsized instead of wrapping, with the full name in a tooltip. Missing surface values show dashes so both data rows remain present.
+
+While surface values are being refreshed, the mobile HUD and desktop readout show **Updating…** and dim the previous values. On mobile this includes navigation and the settling delay; fresh values appear once the existing surface pick completes. This indicator does not add surface picks or change their throttling.
 
 The desktop elevation readout's **Source** row identifies the layer supplying the nearest surface intersection, or **Terrain (Esri World Elevation)** for ground hits. It clears with the surface coordinates over empty sky or when the pointer leaves the map.
 

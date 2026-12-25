@@ -14,6 +14,10 @@ const layerLabels: { key: LayerKey; label: string }[] = [
 ]
 
 export function App() {
+  const appRef = useRef<HTMLElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [fullscreenPending, setFullscreenPending] = useState(false)
+  const [fullscreenError, setFullscreenError] = useState('')
   const [activity, setActivity] = useState<Activity[]>(() => [{
     id: 0, time: new Date().toISOString(), message: 'Starting Outdoor3D and creating the 3D scene.',
   }])
@@ -28,6 +32,44 @@ export function App() {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
   const previousStatuses = useRef<Record<string, string>>({})
+
+  useEffect(() => {
+    let previous = false
+    const changed = () => {
+      const enabled = document.fullscreenElement === appRef.current
+      setFullscreen(enabled)
+      if (enabled !== previous) {
+        recordActivity(enabled ? 'Fullscreen enabled.' : 'Fullscreen disabled.')
+        previous = enabled
+      }
+    }
+    document.addEventListener('fullscreenchange', changed)
+    changed()
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [recordActivity])
+
+  async function toggleFullscreen() {
+    setFullscreenPending(true)
+    try {
+      const app = appRef.current
+      if (!app) throw new Error('The application is not ready.')
+      if (document.fullscreenElement === app) {
+        await document.exitFullscreen()
+      } else {
+        if (!document.fullscreenEnabled || !app.requestFullscreen) {
+          throw new Error('This browser does not support fullscreen. Try a supported browser such as Chrome on Android or desktop.')
+        }
+        await app.requestFullscreen()
+      }
+      setFullscreenError('')
+    } catch (error) {
+      const message = `Fullscreen unavailable: ${error instanceof Error ? error.message : String(error)}`
+      setFullscreenError(message)
+      recordActivity(message)
+    } finally {
+      setFullscreenPending(false)
+    }
+  }
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 760px)')
@@ -62,6 +104,7 @@ export function App() {
 
   return (
     <main
+      ref={appRef}
       className="app"
       onClickCapture={event => {
         if (!(event.target instanceof Element)) return
@@ -83,10 +126,26 @@ export function App() {
       }}
     >
       <header className="app-header">
-        <div>
-          <h1>Outdoor3D <span>ArcGIS development app</span></h1>
-          <p>Experimental · Not for route planning or avalanche decisions</p>
+        <div className="app-header-content">
+          <div>
+            <h1>ArcGIS Outdoors 3D</h1>
+            <p>Experimental · Not for route planning or avalanche decisions</p>
+          </div>
+          <button
+            type="button"
+            className="fullscreen-toggle"
+            aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            aria-pressed={fullscreen}
+            disabled={fullscreenPending}
+            onClick={() => void toggleFullscreen()}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={fullscreen ? 'M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5' : 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5'} />
+            </svg>
+          </button>
         </div>
+        {fullscreenError && <p className="fullscreen-error" role="alert">{fullscreenError}</p>}
       </header>
       <div className="layout">
         <TouringPanel
@@ -99,7 +158,8 @@ export function App() {
           slopeError={scene.slopeError}
           setSlopeVisibility={scene.setSlopeVisibility}
           changeSlopeOpacity={scene.changeSlopeOpacity}
-          ready={scene.ready}
+          ready={scene.ready && !scene.modeChanging}
+          is2D={scene.is2D}
           developerOpen={developmentOpen}
           onDeveloperToggle={setDevelopmentOpen}
           goToPlace={scene.goToPlace}
@@ -107,9 +167,21 @@ export function App() {
         />
         <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
-          <SightView sceneRef={scene.sceneRef} ready={scene.ready} onEnabledChange={setScoped} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} />
+          <SightView sceneRef={scene.sceneRef} ready={scene.ready && !scene.is2D} onEnabledChange={setScoped} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} is2D={scene.is2D} />
           <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={scene.terrainState.current} scoped={scoped} mobile={mobile} />
+          <button
+            type="button"
+            className="view-mode-toggle"
+            aria-label={scene.is2D ? 'Switch to 3D' : 'Switch to 2D'}
+            title={scoped ? 'Exit sight mode before switching views' : scene.is2D ? 'Switch to 3D' : 'Switch to 2D'}
+            disabled={!scene.ready || scene.modeChanging || scoped}
+            aria-busy={scene.modeChanging}
+            onClick={() => void scene.toggleViewMode()}
+          >
+            {scene.is2D ? '3D' : '2D'}
+          </button>
+          {scene.modeError && <p className="view-mode-error" role="alert">{scene.modeError}</p>}
         </div>
         <aside className={`sidebar development-panel${developmentOpen ? '' : ' is-collapsed'}`} aria-label="Development tools">
           <button
@@ -135,7 +207,7 @@ export function App() {
               <section aria-labelledby="options-heading">
                 <h2 id="options-heading">Options</h2>
                 <div className="layer">
-                  <label><input type="checkbox" checked={scene.underground} disabled={!scene.ready} onChange={(event) => scene.setUndergroundInspection(event.target.checked)} /> Underground inspection</label>
+                  <label><input type="checkbox" checked={scene.underground} disabled={!scene.ready || scene.is2D || scene.modeChanging} onChange={(event) => scene.setUndergroundInspection(event.target.checked)} /> Underground inspection</label>
                   <p>Allows navigation below the surface and makes the ground translucent. Use Home to return above ground.</p>
                 </div>
                 <h3>Scene brightness</h3>
