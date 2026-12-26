@@ -114,6 +114,22 @@ export function App() {
     recordActivity(scoped ? 'Sight mode enabled.' : 'Sight mode disabled.')
   }, [scoped, recordActivity])
 
+  const fullscreenControl = (
+    <button
+      type="button"
+      className="fullscreen-toggle"
+      aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+      aria-pressed={fullscreen}
+      disabled={fullscreenPending}
+      onClick={() => void toggleFullscreen()}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={fullscreen ? 'M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5' : 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5'} />
+      </svg>
+    </button>
+  )
+
   return (
     <main
       ref={appRef}
@@ -143,21 +159,9 @@ export function App() {
             <h1>ArcGIS Outdoors 3D</h1>
             <p>Experimental · Not for route planning or avalanche decisions</p>
           </div>
-          <button
-            type="button"
-            className="fullscreen-toggle"
-            aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            aria-pressed={fullscreen}
-            disabled={fullscreenPending}
-            onClick={() => void toggleFullscreen()}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={fullscreen ? 'M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5' : 'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5'} />
-            </svg>
-          </button>
+          {!fullscreen && fullscreenControl}
         </div>
-        {fullscreenError && <p className="fullscreen-error" role="alert">{fullscreenError}</p>}
+        {!fullscreen && fullscreenError && <p className="fullscreen-error" role="alert">{fullscreenError}</p>}
       </header>
       <div className="layout">
         <TouringPanel
@@ -185,6 +189,12 @@ export function App() {
         />
         <div className={`scene${scoped ? ' is-scoped' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
+          {fullscreen && (
+            <div className="fullscreen-controls">
+              {fullscreenControl}
+              {fullscreenError && <p className="fullscreen-error" role="alert">{fullscreenError}</p>}
+            </div>
+          )}
           <SightView sceneRef={scene.sceneRef} ready={scene.ready && !scene.is2D} onEnabledChange={setScoped} />
           <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} coordinateUpdates={coordinateUpdates} />
           <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} coordinateUpdates={coordinateUpdates} />

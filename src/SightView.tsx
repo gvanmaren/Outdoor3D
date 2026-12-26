@@ -217,10 +217,9 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
       if (event.type === 'pointercancel' || pressed.dragged ||
           Math.hypot(event.clientX - pressed.startX, event.clientY - pressed.startY) > 6) return
       const bounds = scene.getBoundingClientRect()
-      const radius = Math.min(scene.clientWidth, scene.clientHeight) * 0.41
-      const withinScope = (x: number, y: number) =>
-        Math.hypot(x - bounds.left - scene.clientWidth / 2, y - bounds.top - scene.clientHeight / 2) <= radius
-      if (withinScope(pressed.startX, pressed.startY) && withinScope(event.clientX, event.clientY)) {
+      const withinScene = (x: number, y: number) =>
+        x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
+      if (withinScene(pressed.startX, pressed.startY) && withinScene(event.clientX, event.clientY)) {
         scene.dispatchEvent(new Event('sight-fire'))
       }
     }
@@ -291,7 +290,7 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
                 <button type="button" aria-label="Zoom sight out" onClick={() => changeZoom.current(150)}>−</button>
               </div>
               <div className="sight-status" role="status">
-                {magnification.toFixed(1)}x · Drag to aim · Tap scope to select · + / − to zoom
+                {magnification.toFixed(1)}x · Drag to aim · Tap map to select · + / − to zoom
               </div>
             </div>
           ) : (

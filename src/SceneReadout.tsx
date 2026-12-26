@@ -35,7 +35,7 @@ const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
 export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D, coordinateUpdates }: Props) {
-  const { selection, selectionError, shotRef, clearSelection, zoomToLift } = useObjectSelection(sceneRef, ready, scoped)
+  const { selection, selectionError, shotRef, clearSelection, zoomToLift } = useObjectSelection(sceneRef, ready, scoped, mobile)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
   const [pointerState, setPointer] = useState<PointerInfo | null>(null)
@@ -229,7 +229,9 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
           <button type="button" className="readout-close" aria-label="Close selected object attributes" onClick={() => clearSelection.current()}>×</button>
         </div>
         <h2 className="readout-object-title">{selection.title}</h2>
-        <p className="readout-hint">Close this panel, click this object again or click empty map to deselect.</p>
+        <p className="readout-hint">{mobile ?
+          'Close this panel, or tap the map again with the same target under the crosshair to deselect.' :
+          'Close this panel, click this object again or click empty map to deselect.'}</p>
         {selection.loading && <p className="readout-hint" role="status">Loading attributes…</p>}
         {selection.error && <p className="readout-error" role="alert">{selection.error}</p>}
         {!selection.loading && !selection.error && selection.attributes.length === 0 && <p className="readout-hint">No attributes available.</p>}

@@ -37,7 +37,7 @@ export async function queryLiftDetails(ground: Ground, id: string, signal: Abort
   }
 }
 
-export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean) {
+export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean, mobile: boolean) {
   const selected = useRef<Identity | null>(null)
   const shotRef = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -54,6 +54,8 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
     let highlight: { remove(): void } | undefined
     let controller: AbortController | undefined
     const liftCache = new Map<string, LiftDetails>()
+    const pointers = new Set<number>()
+    let tap: { id: number; x: number; y: number } | null = null
 
     function clear() {
       highlight?.remove()
@@ -155,7 +157,33 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       }
     }
     const click = (event: HTMLArcgisSceneElement['arcgisViewClick']) => {
-      if (!scopedRef.current && event.detail.button === 0) void select({ x: event.detail.x, y: event.detail.y })
+      if (!mobile && !scopedRef.current && event.detail.button === 0) void select({ x: event.detail.x, y: event.detail.y })
+    }
+    const tapStart = (event: PointerEvent) => {
+      if (!mobile || scopedRef.current) return
+      pointers.add(event.pointerId)
+      if (pointers.size !== 1 || event.button !== 0 || event.composedPath().some(target =>
+        target instanceof Element && target.matches('button, input, select, textarea, a, calcite-button, calcite-action'))) {
+        tap = null
+        return
+      }
+      tap = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    }
+    const tapMove = (event: PointerEvent) => {
+      if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 6) tap = null
+    }
+    const tapEnd = (event: PointerEvent) => {
+      pointers.delete(event.pointerId)
+      if (tap?.id !== event.pointerId) return
+      const pressed = tap
+      tap = null
+      const bounds = scene.getBoundingClientRect()
+      if (event.type !== 'pointercancel' && !scopedRef.current &&
+          Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= 6 &&
+          event.clientX >= bounds.left && event.clientX <= bounds.right &&
+          event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+        void select({ x: scene.clientWidth / 2, y: scene.clientHeight / 2 })
+      }
     }
     const fire = (event: PointerEvent) => {
       if (scopedRef.current && document.pointerLockElement === scene && event.button === 0) {
@@ -166,6 +194,10 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       if (scopedRef.current) void select({ x: scene.clientWidth / 2, y: scene.clientHeight / 2 })
     }
     scene.addEventListener('arcgisViewClick', click)
+    scene.addEventListener('pointerdown', tapStart, true)
+    document.addEventListener('pointermove', tapMove, true)
+    document.addEventListener('pointerup', tapEnd, true)
+    document.addEventListener('pointercancel', tapEnd, true)
     scene.addEventListener('sight-fire', sightFire)
     document.addEventListener('pointerdown', fire, true)
     return () => {
@@ -176,10 +208,14 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       selected.current = null
       clearSelection.current = () => {}
       scene.removeEventListener('arcgisViewClick', click)
+      scene.removeEventListener('pointerdown', tapStart, true)
+      document.removeEventListener('pointermove', tapMove, true)
+      document.removeEventListener('pointerup', tapEnd, true)
+      document.removeEventListener('pointercancel', tapEnd, true)
       scene.removeEventListener('sight-fire', sightFire)
       document.removeEventListener('pointerdown', fire, true)
     }
-  }, [sceneRef, sceneRef.current, ready])
+  }, [sceneRef, sceneRef.current, ready, mobile])
 
   async function zoomToLift() {
     const scene = sceneRef.current
