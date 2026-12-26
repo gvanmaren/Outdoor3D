@@ -18,5 +18,7 @@ export function nearestSurfacePoint(hits: readonly SurfaceHit[]): Point | null {
 export function nearestObjectHit(result: { ground: SurfaceHit; results: readonly SceneViewHit[] }): SceneViewGraphicHit | null {
   const point = nearestSurfacePoint([result.ground, ...result.results])
   if (!point) return null
-  return result.results.find((hit): hit is SceneViewGraphicHit => hit.type === 'graphic' && hit.mapPoint === point) ?? null
+  // Draped lines can share the terrain distance but have a distinct hit point.
+  return result.results.find((hit): hit is SceneViewGraphicHit => hit.type === 'graphic' && !!hit.mapPoint &&
+    (hit.mapPoint === point || (point === result.ground.mapPoint && hit.distance === result.ground.distance))) ?? null
 }

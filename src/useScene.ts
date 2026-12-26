@@ -22,6 +22,8 @@ import SnowyWeather from '@arcgis/core/views/3d/environment/SnowyWeather.js'
 import { createImageryLayer } from './imagery'
 import { layerConfig } from './layerConfig'
 import { isNavigationAbort } from './navigation'
+import { createLiftLayer } from './liftLayer'
+import { LIFT_FILTERS, type LiftFilter } from './lifts'
 import { createPlaceNames } from './placeNames'
 import { SlopeOverlay } from './slopeOverlay'
 import { SurroundVeil } from './surround'
@@ -65,9 +67,11 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
   const terrainState = useRef<TerrainState>('pending')
   const layers = useRef<Partial<Record<LayerKey, Layer>>>({})
   const slopeLayer = useRef<SlopeOverlay | null>(null)
+  const liftLayer = useRef<ReturnType<typeof createLiftLayer> | null>(null)
   const treeStatusControl = useRef<((enabled: boolean) => void) | null>(null)
   const [statuses, setStatuses] = useState(initialStatus)
-  const [ready, setReady] = useState(false)
+  const [readyScene, setReadyScene] = useState<HTMLArcgisSceneElement | null>(null)
+  const ready = readyScene !== null && readyScene === sceneRef.current
   const [navigationError, setNavigationError] = useState('')
   const [visibility, setVisibility] = useState<Record<LayerKey, boolean>>({ buildings: true, trees: false, placeNames: true, terrain: true, imagery: true, fade: !mobile })
   const [underground, setUnderground] = useState(false)
@@ -76,6 +80,11 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
   const [slopeVisible, setSlopeVisible] = useState(false)
   const [slopeOpacity, setSlopeOpacity] = useState(65)
   const [slopeError, setSlopeError] = useState('')
+  const [liftsVisible, setLiftsVisible] = useState(true)
+  const [liftFilters, setLiftFilters] = useState<Record<LiftFilter, boolean>>({
+    cable_car: true, gondola: true, chair_lift: true, drag_lift: true, railway: true,
+  })
+  const [liftError, setLiftError] = useState('')
   const visibilityRef = useRef(visibility)
   const brightnessRef = useRef(brightness)
   const [is2D, setIs2D] = useState(false)
@@ -87,6 +96,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
 
   useEffect(() => {
     if (!container.current) return
+    setReadyScene(null)
     let active = true
     let headingTimer: ReturnType<typeof setInterval> | undefined
     const update = (key: StatusKey, value: string) => {
@@ -112,7 +122,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     compassGroup.setAttribute('aria-label', 'Compass')
     const compass = document.createElement('arcgis-compass')
     compass.referenceElement = scene
-    compass.visualScale = 'l'
+    compass.visualScale = 'm'
     const heading = document.createElement('span')
     heading.className = 'scene-compass-heading'
     compassGroup.append(compass, heading)
@@ -156,7 +166,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
       }
       updateHeading()
       headingTimer = setInterval(updateHeading, 100)
-      setReady(true)
+      setReadyScene(scene)
       update('scene', 'Ready — see terrain status for ground elevation.')
       const buildings = new SceneLayer({
         url: layerConfig.buildings.url,
@@ -171,9 +181,11 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
       treeStatusControl.current = treeLayer.setStatusMessagesEnabled
       const placeNames = createPlaceNames(visibilityRef.current.placeNames)
       const slope = new SlopeOverlay(message => { if (active) setSlopeError(message) })
+      const lifts = createLiftLayer(scene.view, terrain, message => { if (active) setLiftError(message) })
+      liftLayer.current = lifts
       slopeLayer.current = slope
       layers.current = { ...layers.current, buildings, trees, placeNames }
-      map.addMany([slope, buildings, trees, placeNames])
+      map.addMany([slope, lifts.root, buildings, trees, placeNames])
       void placeNames.load().then(() => scene.view.whenLayerView(placeNames)).then(() => {
         update('placeNames', 'Local swisstopo names and curated places initialized.')
       }).catch((error: unknown) => update('placeNames', `Unavailable: ${errorMessage(error)}`))
@@ -233,6 +245,8 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
       terrainState.current = 'pending'
       layers.current = {}
       slopeLayer.current = null
+      liftLayer.current?.destroy()
+      liftLayer.current = null
       treeStatusControl.current = null
       scene.remove()
     }
@@ -280,11 +294,13 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     setVisibility(visibilityRef.current)
     setUnderground(snapshot.underground)
     is2DRef.current = false
+    liftLayer.current?.setDetailEnabled(visibilityRef.current.terrain)
     setIs2D(false)
   }
 
   function apply2D(scene: HTMLArcgisSceneElement, map: ArcGISMap) {
     is2DRef.current = true
+    liftLayer.current?.setDetailEnabled(false)
     setIs2D(true)
     map.ground.opacity = 1
     map.ground.navigationConstraint = { type: 'stay-above' }
@@ -385,6 +401,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     visibilityRef.current = { ...visibilityRef.current, [key]: visible }
     const layer = layers.current[key]
     if (layer) layer.visible = visible
+    if (key === 'terrain') liftLayer.current?.setDetailEnabled(visible && !is2DRef.current)
     setVisibility(visibilityRef.current)
     recordActivity(`${key} visibility ${visible ? 'enabled' : 'disabled'}.`)
   }
@@ -404,6 +421,20 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     if (visible) setSlopeError('')
     setSlopeVisible(visible)
     recordActivity(`Slope overlay ${visible ? 'enabled' : 'disabled'}.`)
+  }
+
+  function setLiftsVisibility(visible: boolean) {
+    if (!liftLayer.current) return
+    liftLayer.current.root.visible = visible
+    setLiftsVisible(visible)
+    recordActivity(`Lifts and railways ${visible ? 'enabled' : 'disabled'}.`)
+  }
+
+  function setLiftFilterVisibility(filter: LiftFilter, visible: boolean) {
+    if (!liftLayer.current || !LIFT_FILTERS.some(item => item.id === filter)) return
+    liftLayer.current.setFilterVisible(filter, visible)
+    setLiftFilters(current => ({ ...current, [filter]: visible }))
+    recordActivity(`${filter} visibility ${visible ? 'enabled' : 'disabled'}.`)
   }
 
   function changeSlopeOpacity(value: number) {
@@ -448,5 +479,5 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     }
   }
 
-  return { container, sceneRef, terrainState, statuses, ready, visibility, setLayerVisibility, slopeVisible, slopeOpacity, slopeError, setSlopeVisibility, changeSlopeOpacity, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError, is2D, modeChanging, modeError, toggleViewMode }
+  return { container, sceneRef, terrainState, statuses, ready, visibility, setLayerVisibility, slopeVisible, slopeOpacity, slopeError, setSlopeVisibility, changeSlopeOpacity, liftsVisible, liftFilters, liftError, setLiftsVisibility, setLiftFilterVisibility, underground, setUndergroundInspection, brightness, brightnessError, setSceneBrightness, goToPlace, navigationError, is2D, modeChanging, modeError, toggleViewMode }
 }

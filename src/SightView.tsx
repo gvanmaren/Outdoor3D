@@ -271,7 +271,7 @@ export function SightView({ sceneRef, ready, onEnabledChange }: Props) {
       cameraWatch.remove()
       exit()
     }
-  }, [sceneRef, ready, onEnabledChange])
+  }, [sceneRef, sceneRef.current, ready, onEnabledChange])
 
   return (
     <>

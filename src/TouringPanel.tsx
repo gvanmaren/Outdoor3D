@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { layerConfig } from './layerConfig'
+import { LIFT_FILTERS, type LiftFilter } from './lifts'
 import { PLACES } from './places'
 import type { LayerKey } from './useScene'
 
@@ -23,6 +24,11 @@ export function TouringPanel({
   slopeError,
   setSlopeVisibility,
   changeSlopeOpacity,
+  liftsVisible,
+  liftFilters,
+  liftError,
+  setLiftsVisibility,
+  setLiftFilterVisibility,
   ready,
   is2D,
   diagnosticMessages,
@@ -40,6 +46,11 @@ export function TouringPanel({
   slopeError: string
   setSlopeVisibility: (visible: boolean) => void
   changeSlopeOpacity: (value: number) => void
+  liftsVisible: boolean
+  liftFilters: Record<LiftFilter, boolean>
+  liftError: string
+  setLiftsVisibility: (visible: boolean) => void
+  setLiftFilterVisibility: (filter: LiftFilter, visible: boolean) => void
   ready: boolean
   is2D: boolean
   diagnosticMessages: boolean
@@ -170,7 +181,25 @@ export function TouringPanel({
                       </div>
                     )}
                   </section>
-                  <section className="touring-layer-group"><h3>Lifts &amp; railways</h3></section>
+                  <section className="touring-layer-group">
+                    <h3>Lifts &amp; railways</h3>
+                    <label className="touring-layer-toggle">
+                      <span>Show lifts &amp; railways</span>
+                      <input type="checkbox" role="switch" checked={liftsVisible} disabled={!ready} onChange={event => setLiftsVisibility(event.target.checked)} />
+                      <span className="touring-switch" aria-hidden="true" />
+                    </label>
+                    {liftsVisible && <>
+                      {LIFT_FILTERS.map(filter => (
+                        <label className="touring-layer-toggle" key={filter.id}>
+                          <span><span className="lift-color" style={{ backgroundColor: filter.color }} aria-hidden="true" />{filter.label}</span>
+                          <input type="checkbox" role="switch" checked={liftFilters[filter.id]} disabled={!ready} onChange={event => setLiftFilterVisibility(filter.id, event.target.checked)} />
+                          <span className="touring-switch" aria-hidden="true" />
+                        </label>
+                      ))}
+                      <p className="touring-layer-status">© swisstopo swissTLM3D; © OpenStreetMap contributors (ODbL). Jungfrau region snapshot.</p>
+                      {liftError && <p className="touring-layer-status" role="alert">{liftError}</p>}
+                    </>}
+                  </section>
                   <section className="touring-layer-group">
                     <h3>Base map</h3>
                     {layers.filter(({ key }) => key === 'terrain' || key === 'imagery' || key === 'fade').map(renderLayer)}

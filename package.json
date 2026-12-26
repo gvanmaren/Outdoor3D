@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "data:lifts": "node scripts/fetch-lifts.mjs",
     "trees:extract": "node scripts/trees.mjs",
     "build:prototype": "vite build",
-    "test": "node --import tsx --test src/surround.test.ts src/imagery.test.ts src/navigation.test.ts src/placeNames.test.ts src/slopeOverlay.test.ts src/treeSampling.test.ts src/treeSource.test.ts src/surfaceHit.test.ts src/sightAim.test.ts scripts/relief/relief.test.mjs",
+    "test": "node --import tsx --test src/surround.test.ts src/imagery.test.ts src/navigation.test.ts src/placeNames.test.ts src/slopeOverlay.test.ts src/treeSampling.test.ts src/treeSource.test.ts src/surfaceHit.test.ts src/sightAim.test.ts src/lifts.test.ts scripts/relief/relief.test.mjs",
     "relief:fetch": "node scripts/relief/fetch.mjs && node scripts/relief/fetch.mjs --res 0.5",
     "relief:tiles": "node scripts/relief/tiles.mjs --res 0.5 --styles night",
     "relief:photo-maps": "node scripts/relief/live-maps.mjs",

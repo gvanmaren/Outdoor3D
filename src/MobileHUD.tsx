@@ -188,7 +188,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped, coord
           <div className="hud-item" role="group" aria-label="Longitude" title="Longitude">
             <span className="hud-value">{hudData.longitude}</span>
           </div>
-          <div className="hud-item hud-object">
+          <div className={`hud-item hud-object${recalculating ? ' is-recalculating' : ''}`} aria-busy={recalculating} role="group" aria-label={`Surface elevation ${hudData.elevation}, source ${hudData.objectName ?? 'unavailable'}`} title={hudData.objectName ?? undefined}>
             <span className="hud-value">
               {hudData.elevation}
             </span>

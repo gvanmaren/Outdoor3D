@@ -7,6 +7,7 @@ import { useScene, type LayerKey } from './useScene'
 
 type Panel = 'options' | 'diagnostics'
 type Activity = { id: number; time: string; message: string }
+const MOBILE_LAYOUT_QUERY = '(max-width: 760px), (hover: none) and (pointer: coarse)'
 const layerLabels: { key: LayerKey; label: string }[] = [
   { key: 'terrain', label: 'Terrain' },
   { key: 'imagery', label: 'Imagery' },
@@ -31,7 +32,7 @@ export function App() {
     const entry = { id: ++activityId.current, time: new Date().toISOString(), message }
     setActivity(current => [...current.slice(-199), entry])
   }, [])
-  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_LAYOUT_QUERY).matches)
   const scene = useScene(recordActivity, diagnosticMessages, mobile)
   const terrainState = scene.visibility.terrain ? scene.terrainState.current : 'disabled'
   const [panel, setPanel] = useState<Panel>('options')
@@ -78,7 +79,7 @@ export function App() {
   }
 
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 760px)')
+    const query = window.matchMedia(MOBILE_LAYOUT_QUERY)
     const changed = () => setMobile(query.matches)
     query.addEventListener('change', changed)
     changed()
@@ -104,6 +105,10 @@ export function App() {
   useEffect(() => {
     if (scene.slopeError) recordActivity(scene.slopeError)
   }, [scene.slopeError, recordActivity])
+
+  useEffect(() => {
+    if (scene.liftError) recordActivity(scene.liftError)
+  }, [scene.liftError, recordActivity])
 
   useEffect(() => {
     recordActivity(scoped ? 'Sight mode enabled.' : 'Sight mode disabled.')
@@ -165,6 +170,11 @@ export function App() {
           slopeError={scene.slopeError}
           setSlopeVisibility={scene.setSlopeVisibility}
           changeSlopeOpacity={scene.changeSlopeOpacity}
+          liftsVisible={scene.liftsVisible}
+          liftFilters={scene.liftFilters}
+          liftError={scene.liftError}
+          setLiftsVisibility={scene.setLiftsVisibility}
+          setLiftFilterVisibility={scene.setLiftFilterVisibility}
           ready={scene.ready && !scene.modeChanging}
           is2D={scene.is2D}
           diagnosticMessages={diagnosticMessages}

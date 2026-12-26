@@ -96,6 +96,7 @@ p { line-height: 1.45; }
 .readout-value { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
 .readout-value small { font-size: 13px; color: #a7b3c1; font-weight: 500; }
 .hud-surface-row.is-recalculating { opacity: .55; }
+.hud-object.is-recalculating { opacity: .55; }
 .scene-readout .readout-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 12px; }
 .readout-grid dt { color: #a7b3c1; font-weight: 400; margin: 0; }
 .readout-grid dd { color: #c9d2dc; margin: 0; text-align: right; }
@@ -110,16 +111,34 @@ p { line-height: 1.45; }
 .attribute-grid > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
 .attribute-grid dt { color: #a7b3c1; font-weight: 400; margin: 0; overflow-wrap: anywhere; }
 .attribute-grid dd { color: #e8edf2; margin: 0; text-align: right; overflow-wrap: anywhere; }
+.lift-profile svg { display: block; width: 100%; margin: 10px 0; }
+.lift-profile text { fill: #e8edf2; font-size: 12px; }
+.lift-zoom { width: 100%; padding: 8px 12px; border: 1px solid #a7b3c1; border-radius: 4px; background: transparent; color: #e8edf2; }
+.lift-zoom:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.lift-zoom:disabled { opacity: .5; }
+.lift-hover { position: absolute; z-index: 15; display: flex; flex-direction: column; gap: 4px; max-width: min(260px, calc(100% - 24px)); padding: 8px 12px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 6px; background: rgba(13, 18, 25, .9); color: #e8edf2; font-size: 12px; pointer-events: none; overflow-wrap: anywhere; }
+.lift-hover span { color: #a7b3c1; font-variant-numeric: tabular-nums; }
+.lift-hover .readout-error { color: #efca91; }
 arcgis-scene { display: block; width: 100%; height: 100%; }
 arcgis-daylight { max-width: calc(100vw - 70px); }
-.scene-compass { --calcite-color-foreground-1: #101923; --calcite-color-text-1: #e5eef5; display: flex; flex-direction: column; align-items: center; overflow: hidden; border: 1px solid #aeb9c4; border-radius: 6px; background: var(--calcite-color-foreground-1); color: var(--calcite-color-text-1); box-shadow: 0 1px 4px #0004; opacity: .85; }
-.scene-compass-heading { padding: 0 4px 5px; font: 600 12px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.scene-compass { --calcite-color-foreground-1: #101923; --calcite-color-text-1: #e5eef5; display: flex; flex-direction: column; align-items: center; width: 44px; height: 44px; box-sizing: border-box; overflow: hidden; border: 1px solid #aeb9c4; border-radius: 6px; background: var(--calcite-color-foreground-1); color: var(--calcite-color-text-1); box-shadow: 0 1px 4px #0004; opacity: .85; }
+.scene-compass-heading { font: 600 10px/10px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 arcgis-zoom, arcgis-home, arcgis-expand {
   opacity: 0.5;
 }
-.mobile-hud { display: none; position: absolute; inset: 0; pointer-events: none; font-family: 'Courier New', monospace; }
-@media (max-width: 760px) {
+.mobile-hud { display: none; position: absolute; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .mobile-hud { display: flex; flex-direction: column; }
+  .mobile-hud .hud-bottom-panel { left: 50%; right: auto; bottom: 32px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 128px); height: 44px; box-sizing: border-box; padding: 4px 8px; gap: 2px; justify-content: center; overflow: visible; }
+  .mobile-hud .hud-info-row { flex-wrap: nowrap; justify-content: center; gap: 16px; font-size: 10px; line-height: 14px; min-height: 14px; }
+  .mobile-hud .hud-surface-row { display: flex; justify-content: center; gap: 8px; }
+  .mobile-hud .hud-item { gap: 3px; }
+  .mobile-hud .hud-object { flex: 1; min-width: 0; }
+  .mobile-hud .hud-label { min-width: auto; }
+  .mobile-hud .hud-source-name { display: block; flex: 1; }
+  .mobile-hud .hud-layer-icon { width: 12px; height: 12px; }
+  .mobile-hud .hud-update-status { position: absolute; right: 0; bottom: calc(100% + 4px); }
+  .mobile-hud .readout-error { position: absolute; left: 0; right: 0; bottom: calc(100% + 24px); padding: 4px; border-radius: 4px; background: rgba(13, 18, 25, .9); }
 }
 .hud-crosshair { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; padding: 0; background: transparent; border: 2px solid rgba(190, 190, 190, 0.8); border-radius: 50%; box-shadow: 0 0 2px rgba(0, 0, 0, 0.7); pointer-events: auto; z-index: 20; }
 .sight-mobile-tools { position: absolute; right: 14px; top: 60px; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: calc(100% - 28px); z-index: 20; }
@@ -128,19 +147,32 @@ arcgis-zoom, arcgis-home, arcgis-expand {
 .sight-controls button { width: 44px; height: 44px; border: 1px solid #aeb9c4; border-radius: 6px; background: #101923; color: #e8edf2; font-size: 22px; }
 .scene.is-scoped .scene-map { touch-action: none; }
 .crosshair-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 16px; color: rgba(210, 210, 210, 0.9); text-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
-.hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .9); border-top: 2px solid #79c5ed; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 25%; overflow-y: auto; }
+.hud-bottom-panel { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(13, 18, 25, .82); color: #e8edf2; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .04) inset; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; max-height: 25%; overflow-y: auto; }
 .hud-bottom-panel .readout-error { margin: 0; color: #efca91; font-size: 11px; overflow-wrap: anywhere; }
 .hud-info-row { display: flex; gap: 12px; flex-wrap: nowrap; align-items: baseline; font-size: 11px; line-height: 16px; min-height: 16px; }
 .hud-item { display: flex; gap: 6px; align-items: baseline; }
-.hud-label { color: #79c5ed; font-weight: 600; letter-spacing: .05em; white-space: nowrap; min-width: 35px; }
+.hud-label { color: #a7b3c1; font-weight: 600; letter-spacing: .05em; white-space: nowrap; min-width: 35px; }
 .hud-update-status { margin-left: auto; color: #efca91; white-space: nowrap; }
-.hud-value { color: #e5eef5; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
+.hud-value { color: #c9d2dc; font-weight: 400; letter-spacing: normal; white-space: nowrap; }
+.hud-object > .hud-value:first-child { color: #e8edf2; font-weight: 650; }
 .hud-object { flex: 1; }
 .hud-surface-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); gap: 8px; }
 .hud-surface-row .hud-object { min-width: 0; }
 .hud-source-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hud-object .hud-value:not(.hud-source-name) { flex-shrink: 0; }
-.hud-layer-icon { flex-shrink: 0; align-self: center; color: #79c5ed; }
+.hud-layer-icon { flex-shrink: 0; align-self: center; color: #a7b3c1; }
+.scene-readout.desktop-readout-hud {
+  left: 50%; right: auto; bottom: 30px; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 130px); box-sizing: border-box;
+  padding: 8px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.desktop-readout-hud .desktop-camera-row { flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.desktop-readout-hud .hud-surface-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.desktop-readout-hud .hud-object { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.desktop-readout-hud .desktop-camera-row .hud-value { white-space: normal; }
+.desktop-readout-hud .hud-label { min-width: auto; }
+.desktop-readout-hud .readout-hint, .desktop-readout-hud .readout-error { margin: 0; }
 .sidebar { overflow: auto; background: #192936; }
 .development-panel { width: 370px; border-left: 1px solid #344655; }
 .development-panel.is-collapsed { width: 52px; }
@@ -173,11 +205,11 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 dl { margin: 0 0 20px; font-size: .85rem; }
 dt { font-weight: 700; margin-top: 12px; }
 dd { color: #bed0da; margin: 3px 0 0; overflow-wrap: anywhere; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .app { height: 100dvh; }
   .hud-crosshair { display: block; }
-  .view-mode-toggle { bottom: 80px; }
-  .view-mode-error { bottom: 132px; }
+  .view-mode-toggle { bottom: 32px; }
+  .view-mode-error { bottom: 84px; }
   .scene.is-scoped .hud-crosshair { display: none; }
   .sight-mobile-tools { left: 50%; right: auto; top: calc(50% + 41cqmin + 30px); width: max-content; transform: translateX(-50%); }
   .layout { display: block; position: relative; flex: 1; min-height: 0; }
@@ -195,7 +227,16 @@ dd { color: #bed0da; margin: 3px 0 0; overflow-wrap: anywhere; }
   .development-toggle span { font-size: 22px; line-height: 1; }
   .scene { position: absolute; inset: 0; min-height: 0; container-type: size; }
   .scene-readout { display: none; }
+  .scene-readout.desktop-readout-hud { display: none; }
   .scene-readout-selected, .scene-readout-error { display: block; left: 14px; right: 14px; bottom: calc(25% + 10px); width: auto; max-height: 40%; overflow-y: auto; z-index: 10; }
+  .scene-readout.desktop-readout-hud.scene-readout-error { display: flex; left: 14px; right: 14px; bottom: calc(25% + 10px); transform: none; width: auto; max-width: none; }
   arcgis-zoom { margin-top: 52px; }
-  .scene-compass { margin-bottom: 44px; }
+  .scene-compass { margin-bottom: 0; }
+}
+.lift-color {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
 }

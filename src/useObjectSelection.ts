@@ -3,13 +3,39 @@ import type Layer from '@arcgis/core/layers/Layer.js'
 import SceneLayerView from '@arcgis/core/views/layers/SceneLayerView.js'
 import GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js'
 import FeatureLayerView from '@arcgis/core/views/layers/FeatureLayerView.js'
+import Multipoint from '@arcgis/core/geometry/Multipoint.js'
+import Polyline from '@arcgis/core/geometry/Polyline.js'
+import type Ground from '@arcgis/core/Ground.js'
 import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
 import { playShot } from './shotEffect'
 import { PLACE_NAMES_LAYER_ID } from './placeNames'
+import { emphasizeLiftLine, liftStatistics, LIFT_SECTIONS, LIFT_FILTERS, type LiftStatistics } from './lifts'
+import { isNavigationAbort } from './navigation'
 
 type Attribute = { name: string; label: string; value: string }
-type Selection = { title: string; attributes: Attribute[]; loading: boolean; error: string }
+export type LiftDetails = { stats: LiftStatistics; geometry: Polyline; color: string; railway: boolean }
+type Selection = { title: string; attributes: Attribute[]; loading: boolean; error: string; lift?: LiftDetails }
 type Identity = { layer: Layer; objectId: number | string }
+
+export async function queryLiftDetails(ground: Ground, id: string, signal: AbortSignal): Promise<LiftDetails> {
+  const section = LIFT_SECTIONS.find(item => item.id === id)
+  if (!section) throw new Error('The selected lift route is unavailable.')
+  if (ground.layers.length === 0) throw new Error('Enable terrain to calculate lift elevations.')
+  const result = await ground.queryElevation(new Multipoint({
+    points: section.coords, spatialReference: { wkid: 4326 },
+  }), { signal, noDataValue: NaN })
+  signal.throwIfAborted()
+  const heights = result.geometry.points.map(point => point[2])
+  return {
+    stats: liftStatistics(section.coords, heights),
+    geometry: new Polyline({
+      paths: [section.coords.map(([lon, lat], i) => [lon, lat, heights[i]])],
+      hasZ: true, spatialReference: { wkid: 4326 },
+    }),
+    color: LIFT_FILTERS.find(filter => filter.kinds.includes(section.kind))!.color,
+    railway: section.kind === 'funicular' || section.kind === 'rack_railway',
+  }
+}
 
 export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean) {
   const selected = useRef<Identity | null>(null)
@@ -27,6 +53,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
     let revision = 0
     let highlight: { remove(): void } | undefined
     let controller: AbortController | undefined
+    const liftCache = new Map<string, LiftDetails>()
 
     function clear() {
       highlight?.remove()
@@ -61,7 +88,8 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         }
         const { graphic } = hit
         const layer = hit.layer
-        const objectId = graphic.getObjectId()
+        const isLift = layer.id.startsWith('outdoor3d-lift-')
+        const objectId = isLift ? graphic.attributes?.OBJECTID : graphic.getObjectId()
         if (typeof objectId !== 'number' && typeof objectId !== 'string') {
           throw new Error('The clicked object has no layer or object identifier.')
         }
@@ -72,6 +100,26 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         clear()
         selected.current = { layer, objectId }
         const title = layer.title || 'Selected object'
+        if (isLift) {
+          if (layer.id.startsWith('outdoor3d-lift-overview-')) highlight = emphasizeLiftLine(graphic)
+          const liftSelection: Selection = {
+            title: String(graphic.attributes.Name ?? title),
+            attributes: ['Name', 'Type'].map(name => ({ name, label: name, value: String(graphic.attributes[name] ?? '—') })),
+            loading: true,
+            error: '',
+          }
+          setSelection(liftSelection)
+          let lift = liftCache.get(String(objectId))
+          if (!lift) {
+            const ground = scene.map?.ground
+            if (!ground) throw new Error('The scene ground is unavailable.')
+            lift = await queryLiftDetails(ground, String(objectId), signal)
+            if (!active || revision !== requestRevision) return
+            liftCache.set(String(objectId), lift)
+          }
+          setSelection({ ...liftSelection, loading: false, lift })
+          return
+        }
         setSelection({ title, attributes: [], loading: true, error: '' })
         const layerView = await scene.whenLayerView(layer)
         if (!active || revision !== requestRevision) return
@@ -131,7 +179,21 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       scene.removeEventListener('sight-fire', sightFire)
       document.removeEventListener('pointerdown', fire, true)
     }
-  }, [sceneRef, ready])
+  }, [sceneRef, sceneRef.current, ready])
 
-  return { selection, selectionError, shotRef, clearSelection }
+  async function zoomToLift() {
+    const scene = sceneRef.current
+    if (!scene || !selection?.lift) return
+    const current = selection
+    setSelection(value => value === current ? { ...value, error: '' } : value)
+    try {
+      await scene.goTo({ target: selection.lift.geometry, tilt: 55 })
+    } catch (error) {
+      if (isNavigationAbort(error)) return
+      const message = `Lift navigation unavailable: ${error instanceof Error ? error.message : String(error)}`
+      setSelection(value => value && value.lift === current.lift ? { ...value, error: message } : value)
+    }
+  }
+
+  return { selection, selectionError, shotRef, clearSelection, zoomToLift }
 }

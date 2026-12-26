@@ -63,3 +63,15 @@ test('selects a silhouetted object but clears selection on terrain or empty sky'
   assert.equal(nearestObjectHit({ ground: sky, results: [] }), null)
   assert.equal(nearestObjectHit({ ground: { mapPoint: new Point({ z: 1000 }), distance: 300 }, results: [] }), null)
 })
+
+test('picks a draped line tied with terrain even when the hit points are distinct', () => {
+  const layer = new GraphicsLayer({ id: 'outdoor3d-lift-overview-railway' })
+  const ground = { mapPoint: new Point({ z: 1000 }), distance: 300 }
+  const line: SceneViewGraphicHit = {
+    type: 'graphic', layer, graphic: new Graphic(), mapPoint: new Point({ z: 999.98 }), distance: 300,
+  }
+  assert.equal(nearestSurfacePoint([ground, line]), ground.mapPoint)
+  assert.equal(nearestObjectHit({ ground, results: [line] }), line)
+  assert.equal(nearestObjectHit({ ground, results: [{ ...line, distance: 300.1 }] }), null)
+  assert.equal(nearestObjectHit({ ground, results: [{ ...line, mapPoint: null }] }), null)
+})
