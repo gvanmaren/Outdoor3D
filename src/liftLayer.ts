@@ -8,9 +8,11 @@ import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
 import GroupLayer from '@arcgis/core/layers/GroupLayer.js'
 import ObjectSymbol3DLayer from '@arcgis/core/symbols/ObjectSymbol3DLayer.js'
 import PointSymbol3D from '@arcgis/core/symbols/PointSymbol3D.js'
+import SimpleLineSymbol from '@arcgis/core/symbols/SimpleLineSymbol.js'
 import type SceneView from '@arcgis/core/views/SceneView.js'
-import { cabinLoop, centreTrack, fitHeights, liftType, planLift, pointAt, track, type LiftPlan, type PathPoint } from './liftGeometry'
-import { distanceToCable, earthCentered, liftVisibility, LIFT_FILTERS, LIFT_SECTIONS as sections, type LiftFilter, type LiftSection } from './lifts'
+import { advanceLiftAnimation, cabinLoop, centreTrack, fitHeights, liftType, planLift, pointAt, track, type LiftAnimationClock, type LiftPlan, type PathPoint } from './liftGeometry'
+import { distanceToCable, earthCentered, liftStatusColor, liftVisibility, LIFT_FILTERS, LIFT_SECTIONS as sections, type LiftFilter, type LiftSection } from './lifts'
+import { getLiftDisplayName, getLiftOperatingStatus, getLiftStatusSnapshot, startLiftStatusPolling, type LiftStatusSnapshot } from './liftStatus'
 
 const modelUrls = import.meta.glob<string>('./assets/lift-models/*.glb', { eager: true, query: '?url', import: 'default' })
 const modelHeights: Record<string, number> = {
@@ -24,8 +26,10 @@ const MAX_DETAILED_LIFTS = 4
 type Cabin = { graphic: Graphic; symbol: ObjectSymbol3DLayer; offset: number }
 type Detail = {
   layer: GraphicsLayer
+  section: LiftSection
   plan: LiftPlan
   cabins: Cabin[]
+  clock: LiftAnimationClock
   ready: boolean
   loop?: PathPoint[]
   tracks?: [PathPoint[], PathPoint[]]
@@ -88,7 +92,7 @@ async function buildDetail(section: LiftSection, plan: LiftPlan, signal: AbortSi
     elevationInfo: { mode: 'absolute-height' },
     listMode: 'hide',
   })
-  const attributes = { OBJECTID: section.id, Name: section.name ?? 'Unnamed lift', Type: section.kind.replaceAll('_', ' ') }
+  const attributes = { OBJECTID: section.id, Name: getLiftDisplayName(section), Type: section.kind.replaceAll('_', ' ') }
   const graphics: Graphic[] = []
   for (const support of plan.supports) {
     if (support.station) continue
@@ -133,7 +137,7 @@ async function buildDetail(section: LiftSection, plan: LiftPlan, signal: AbortSi
     graphics.push(graphic)
   }
   layer.addMany(graphics)
-  return { layer, plan, cabins, loop, tracks, ready: false }
+  return { layer, section, plan, cabins, loop, tracks, clock: { elapsed: 0, lastTime: null }, ready: false }
 }
 
 function animate(detail: Detail, seconds: number) {
@@ -167,6 +171,7 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
   const elevatedLayers: GraphicsLayer[] = []
   const overviewEntries: { section: LiftSection; graphic: Graphic; ground: GraphicsLayer; elevated: GraphicsLayer }[] = []
   const liftGraphics = new Map<string, Graphic>()
+  const statusGraphics = new Map<string, { graphic: Graphic; section: LiftSection; fallbackColor: string }>()
   const overviewFailed = new Map<string, string>()
   const planCache = new Map<string, Promise<LiftPlan>>()
   const cablePaths = new Map<string, [number, number, number][]>()
@@ -180,6 +185,26 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
   let loadingOverview = false
   let retryOverview = false
   let frame: number | undefined
+  let stopLiftStatusPolling: (() => void) | undefined
+
+  function applyLiftStatus(snapshot: LiftStatusSnapshot) {
+    for (const { graphic, section, fallbackColor } of statusGraphics.values()) {
+      const liveStatus = getLiftOperatingStatus(section)
+      const loading = snapshot.updatedAt === null && snapshot.statuses.size === 0 && snapshot.error === ''
+      const status = loading ? 'unknown' : liveStatus
+      const color = loading ? fallbackColor : liftStatusColor(status)
+      if (graphic.symbol instanceof SimpleLineSymbol) {
+        const symbol = graphic.symbol.clone()
+        symbol.color = color
+        graphic.symbol = symbol
+      }
+      graphic.attributes.LiveStatus = status
+    }
+    for (const detail of details.values()) {
+      if (getLiftOperatingStatus(detail.section) === 'closed') advanceLiftAnimation(detail.clock, 0, 'closed')
+    }
+    updateAnimation()
+  }
 
   for (const filter of LIFT_FILTERS) {
     const group = new GroupLayer({ title: filter.label, visible: true })
@@ -198,9 +223,10 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
       const graphic = new Graphic({
         geometry: new Polyline({ paths: [section.coords], spatialReference: { wkid: 4326 } }),
         symbol: { type: 'simple-line', color: filter.color, width: 3, style: section.kind === 'drag_lift' ? 'dash' : 'solid' },
-        attributes: { OBJECTID: section.id, Name: section.name ?? 'Unnamed lift', Type: section.kind.replaceAll('_', ' ') },
+        attributes: { OBJECTID: section.id, Name: getLiftDisplayName(section), Type: section.kind.replaceAll('_', ' '), LiveStatus: 'unknown' },
       })
       overview.add(graphic)
+      statusGraphics.set(section.id, { graphic, section, fallbackColor: filter.color })
       if (liftType(section.kind, section.name)) liftGraphics.set(section.id, graphic)
       if (section.kind === 'cable_car' || section.kind === 'gondola' || section.kind === 'chair_lift') {
         overviewEntries.push({ section, graphic, ground: overview, elevated })
@@ -277,17 +303,21 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
 
   function updateAnimation() {
     const active = !destroyed && !document.hidden && !reducedMotion.matches && root.visible &&
-      detailEnabled && [...details.values()].some(detail => detail.ready)
+      detailEnabled && [...details.values()].some(detail => detail.ready && getLiftOperatingStatus(detail.section) !== 'closed')
     if (active && frame === undefined) {
       frame = requestAnimationFrame(time => {
         frame = undefined
-        for (const detail of details.values()) if (detail.ready) animate(detail, time / 1000)
+        for (const detail of details.values()) {
+          const seconds = advanceLiftAnimation(detail.clock, time / 1000, getLiftOperatingStatus(detail.section), detail.ready)
+          if (seconds !== null) animate(detail, seconds)
+        }
         updateAnimation()
       })
     } else if (!active && frame !== undefined) {
       cancelAnimationFrame(frame)
       frame = undefined
     }
+    if (!active) for (const detail of details.values()) advanceLiftAnimation(detail.clock, 0, 'unknown', false)
   }
 
   function refresh() {
@@ -369,6 +399,15 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
     else void loadOverview()
   }))
   void loadOverview()
+  applyLiftStatus(getLiftStatusSnapshot())
+  stopLiftStatusPolling = startLiftStatusPolling(snapshot => {
+    applyLiftStatus(snapshot)
+    if (snapshot.error) {
+      status(snapshot.error)
+    } else if (snapshot.updatedAt) {
+      status(`Live lift status updated ${snapshot.updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · Source: LiftRadar/Jungfrau reports`)
+    }
+  })
   return {
     root,
     setFilterVisible(filter: LiftFilter, visible: boolean) {
@@ -385,6 +424,7 @@ export function createLiftLayer(view: SceneView, terrain: ElevationLayer, status
     destroy() {
       destroyed = true
       overviewController.abort()
+      stopLiftStatusPolling?.()
       for (const controller of pending.values()) controller.abort()
       document.removeEventListener('visibilitychange', updateAnimation)
       reducedMotion.removeEventListener('change', updateAnimation)

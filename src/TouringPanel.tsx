@@ -1,10 +1,12 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { layerConfig } from './layerConfig'
 import { LIFT_FILTERS, type LiftFilter } from './lifts'
 import { PLACES } from './places'
 import type { LayerKey } from './useScene'
+import { WeatherPanel } from './WeatherPanel'
+import type { WeatherState } from './useWeather'
 
-const tabs = ['Places', 'Routes', 'Snow', 'Layers'] as const
+const tabs = ['Places', 'Routes', 'Snow', 'Weather', 'Layers'] as const
 type Tab = typeof tabs[number]
 const slopeClasses = [
   { label: '30–35°', color: '#f2e50a' },
@@ -15,6 +17,8 @@ const slopeClasses = [
 ]
 
 export function TouringPanel({
+  initialOpen,
+  onOpenChange,
   layers,
   visibility,
   statuses,
@@ -36,7 +40,11 @@ export function TouringPanel({
   onDeveloperToggle,
   goToPlace,
   navigationError,
+  weather,
+  weatherSelectionRevision,
 }: {
+  initialOpen: boolean
+  onOpenChange: (open: boolean) => void
   layers: { key: LayerKey; label: string }[]
   visibility: Record<LayerKey, boolean>
   statuses: Record<LayerKey | 'scene', string>
@@ -58,10 +66,17 @@ export function TouringPanel({
   onDeveloperToggle: (open: boolean) => void
   goToPlace: (place: typeof PLACES[number]) => Promise<void>
   navigationError: string
+  weather: WeatherState
+  weatherSelectionRevision: number
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(initialOpen)
+  useEffect(() => { onOpenChange(open) }, [open, onOpenChange])
   const [tab, setTab] = useState<Tab>('Routes')
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  useEffect(() => { weather.setActive(open && tab === 'Weather') }, [open, tab, weather.setActive])
+  useEffect(() => {
+    if (weatherSelectionRevision > 0) { setOpen(true); setTab('Weather') }
+  }, [weatherSelectionRevision])
 
   function renderLayer({ key, label }: typeof layers[number]) {
     return (
@@ -113,7 +128,7 @@ export function TouringPanel({
             <div className="touring-brand">
               <span className="touring-brand-subtitle">Jungfrau Region · Ski touring</span>
             </div>
-            <button type="button" className="panel-toggle" aria-label="Hide touring panel" onClick={() => setOpen(false)}>×</button>
+            <button type="button" className="panel-toggle" aria-label="Hide touring panel" aria-expanded={open} onClick={() => setOpen(false)}>×</button>
           </header>
           <div className="touring-tabs" role="tablist" aria-label="Touring">
             {tabs.map((item, index) => (
@@ -158,6 +173,10 @@ export function TouringPanel({
                   {!ready && (diagnosticMessages || statuses.scene.toLowerCase().includes('unavailable')) && <p role="status">{statuses.scene}</p>}
                 </section>
               )}
+              {item === 'Weather' && <WeatherPanel weather={weather} selectionRevision={weatherSelectionRevision} onShowStationsChange={visible => {
+                weather.setShowStations(visible)
+                setLayerVisibility('placeNames', !visible)
+              }} />}
               {item === 'Layers' && (
                 <div className="touring-layers">
                   <section className="touring-layer-group">
@@ -196,8 +215,13 @@ export function TouringPanel({
                           <span className="touring-switch" aria-hidden="true" />
                         </label>
                       ))}
-                      <p className="touring-layer-status">© swisstopo swissTLM3D; © OpenStreetMap contributors (ODbL). Jungfrau region snapshot.</p>
-                      {liftError && <p className="touring-layer-status" role="alert">{liftError}</p>}
+                      <div className="lift-status-legend" aria-label="Live lift operating status legend">
+                        <span><span className="lift-color" style={{ backgroundColor: '#32d583' }} aria-hidden="true" />Open</span>
+                        <span><span className="lift-color" style={{ backgroundColor: '#f04438' }} aria-hidden="true" />Closed</span>
+                        <span><span className="lift-color" style={{ backgroundColor: '#9aa4ae' }} aria-hidden="true" />Unknown</span>
+                      </div>
+                      <p className="touring-layer-status">© swisstopo swissTLM3D; © OpenStreetMap contributors (ODbL). Geometry snapshot. Live status and hours: Jungfrau official API, with LiftRadar fallback.</p>
+                      {liftError && <p className="touring-layer-status" role={liftError.startsWith('Live lift status') ? 'status' : 'alert'}>{liftError}</p>}
                     </>}
                   </section>
                   <section className="touring-layer-group">
@@ -219,6 +243,7 @@ export function TouringPanel({
             type="button"
             className="panel-toggle collapsed-toggle"
             aria-label="Show touring panel"
+            aria-expanded={open}
             onClick={() => {
               onDeveloperToggle(false)
               setOpen(true)

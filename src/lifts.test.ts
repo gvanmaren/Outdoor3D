@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cabinLoop, centreTrack, fitHeights, liftType, planLift, pointAt, track } from './liftGeometry'
-import { distanceToCable, earthCentered, emphasizeLiftLine, liftVisibility, liftStatistics, LIFT_FILTERS } from './lifts'
+import { advanceLiftAnimation, cabinLoop, centreTrack, fitHeights, liftType, planLift, pointAt, track } from './liftGeometry'
+import { distanceToCable, earthCentered, emphasizeLiftLine, liftVisibility, liftStatistics, LIFT_FILTERS, LIFT_SECTIONS } from './lifts'
+import { extractLiftOpeningHours, getLiftDisplayName, getLiftOpeningHours, normalizeLiftName, normalizeLiftStatus } from './liftStatus'
 import Graphic from '@arcgis/core/Graphic.js'
 import SimpleLineSymbol from '@arcgis/core/symbols/SimpleLineSymbol.js'
 
@@ -70,6 +71,50 @@ test('every lift type belongs to exactly one switch', () => {
   assert.equal(kinds.length, 6)
   assert.equal(liftType('rack_railway', 'Railway'), null)
   assert.equal(liftType('gondola', 'Eiger Express'), 'gondola3s')
+})
+
+test('normalizes live lift names and operating statuses', () => {
+  assert.equal(normalizeLiftName('Wengen – Männlichen'), 'wengen mannlichen')
+  assert.equal(normalizeLiftName('Schreckfeld - First'), 'schreckfeld first')
+  assert.equal(normalizeLiftStatus('open'), 'open')
+  assert.equal(normalizeLiftStatus('closed'), 'closed')
+  assert.equal(normalizeLiftStatus('IN_PREPARATION'), 'unknown')
+  assert.equal(normalizeLiftStatus('maintenance'), 'unknown')
+  assert.equal(normalizeLiftStatus(null), 'unknown')
+})
+
+test('extracts and formats opening hours from official lift information', () => {
+  const hours = extractLiftOpeningHours(`**Saisonzeiten**\n[Pistendaten](https://example.test/)\n\n**Betriebszeiten**\nTäglich 09:00 - 16:15 Uhr\n\n**Anlagetyp**\n4er Sesselbahn`)
+  assert.equal(hours, 'Täglich 09:00 - 16:15 Uhr')
+
+  const ascentDescent = extractLiftOpeningHours(`Betriebszeiten:\nBergfahrt: Täglich 08:15-16:15 Uhr\nTalfahrt: Täglich 08:15-16:30 Uhr\n\nBeförderungskapazität:\n800 Pers./h`)
+  assert.equal(ascentDescent, 'Bergfahrt: Täglich 08:15-16:15 Uhr · Talfahrt: Täglich 08:15-16:30 Uhr')
+})
+
+test('names unnamed Mürren cable segments and provides area timetable fallbacks', () => {
+  const gimmelwald = LIFT_SECTIONS.find(section => section.id === 'tlm-24991')
+  const muerrenBirg = LIFT_SECTIONS.find(section => section.id === 'tlm-24992')
+  assert.ok(gimmelwald)
+  assert.ok(muerrenBirg)
+  assert.equal(getLiftDisplayName(gimmelwald), 'Gimmelwald–Mürren')
+  assert.equal(getLiftDisplayName(muerrenBirg), 'Mürren–Birg')
+  assert.match(getLiftOpeningHours(gimmelwald), /08:21/)
+  assert.match(getLiftOpeningHours(muerrenBirg), /15:10/)
+})
+
+test('closed lifts stop independently and resume without jumping', () => {
+  const closed = { elapsed: 0, lastTime: null as number | null }
+  const open = { elapsed: 0, lastTime: null as number | null }
+  assert.equal(advanceLiftAnimation(closed, 10, 'open'), 0)
+  assert.equal(advanceLiftAnimation(open, 10, 'unknown'), 0)
+  assert.equal(advanceLiftAnimation(closed, 12, 'open'), 2)
+  assert.equal(advanceLiftAnimation(open, 12, 'unknown'), 2)
+  assert.equal(advanceLiftAnimation(closed, 13, 'closed'), null)
+  assert.equal(advanceLiftAnimation(open, 20, 'open'), 10)
+  assert.equal(advanceLiftAnimation(closed, 20, 'open'), 2)
+  assert.equal(advanceLiftAnimation(closed, 21, 'open'), 3)
+  assert.equal(advanceLiftAnimation(closed, 22, 'open', false), null)
+  assert.equal(advanceLiftAnimation(closed, 30, 'unknown'), 3)
 })
 
 test('constructs cables and a closed moving cabin route over sampled terrain', () => {

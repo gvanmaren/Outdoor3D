@@ -2,8 +2,21 @@
 // are the pylons; tight clusters of points are stations) and the terrain under it:
 // pylon heights, sagging cables for both directions of travel, and the path the cabins follow.
 import type { LiftKind } from './lifts'
+import type { LiftOperatingStatus } from './liftStatus'
 
 export type Lift3DType = 'chair' | 'gondola' | 'gondolaM' | 'gondolaF' | 'gondola3s' | 'cablecar' | 'drag'
+
+export type LiftAnimationClock = { elapsed: number; lastTime: number | null }
+
+export function advanceLiftAnimation(clock: LiftAnimationClock, time: number, status: LiftOperatingStatus, enabled = true): number | null {
+  if (!enabled || status === 'closed') {
+    clock.lastTime = null
+    return null
+  }
+  if (clock.lastTime !== null) clock.elapsed += Math.max(0, time - clock.lastTime)
+  clock.lastTime = time
+  return clock.elapsed
+}
 
 export interface LiftSpec {
   /** Distance between the up and down cables (m). */

@@ -4,8 +4,11 @@ import { SceneReadout } from './SceneReadout'
 import { SightView } from './SightView'
 import { TouringPanel } from './TouringPanel'
 import { useScene, type LayerKey } from './useScene'
+import { useWeather } from './useWeather'
+import type { WeatherSelection } from './weather'
+import { Credits } from './Credits'
 
-type Panel = 'options' | 'diagnostics'
+type Panel = 'options' | 'credits' | 'diagnostics'
 type Activity = { id: number; time: string; message: string }
 const MOBILE_LAYOUT_QUERY = '(max-width: 760px), (hover: none) and (pointer: coarse)'
 const layerLabels: { key: LayerKey; label: string }[] = [
@@ -34,9 +37,16 @@ export function App() {
   }, [])
   const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_LAYOUT_QUERY).matches)
   const scene = useScene(recordActivity, diagnosticMessages, mobile)
+  const weather = useWeather(scene.sceneRef, scene.ready, scene.is2D)
+  const [weatherSelectionRevision, setWeatherSelectionRevision] = useState(0)
+  const selectWeather = useCallback((selection: WeatherSelection) => {
+    weather.setSelection(selection)
+    setWeatherSelectionRevision(value => value + 1)
+  }, [weather.setSelection])
   const terrainState = scene.visibility.terrain ? scene.terrainState.current : 'disabled'
   const [panel, setPanel] = useState<Panel>('options')
   const [scoped, setScoped] = useState(false)
+  const [touringOpen, setTouringOpen] = useState(mobile)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
   const previousStatuses = useRef<Record<string, string>>({})
 
@@ -165,6 +175,8 @@ export function App() {
       </header>
       <div className="layout">
         <TouringPanel
+          initialOpen={mobile}
+          onOpenChange={setTouringOpen}
           layers={layerLabels}
           visibility={scene.visibility}
           statuses={scene.statuses}
@@ -186,9 +198,18 @@ export function App() {
           onDeveloperToggle={setDevelopmentOpen}
           goToPlace={scene.goToPlace}
           navigationError={scene.navigationError}
+          weather={weather}
+          weatherSelectionRevision={weatherSelectionRevision}
         />
-        <div className={`scene${scoped ? ' is-scoped' : ''}`}>
+        <div className={`scene${scoped ? ' is-scoped' : ''}${touringOpen ? ' touring-open' : ''}`}>
           <div ref={scene.container} className="scene-map" aria-label="Experimental 3D map" />
+          {(weather.showPlaces || weather.showStations) && (
+            <div className="weather-attribution">
+              <>Weather: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></>
+              {weather.showStations && ' · '}
+              {weather.showStations && <>Source: <a href="https://www.meteoswiss.admin.ch/" target="_blank" rel="noreferrer">MeteoSwiss</a></>}
+            </div>
+          )}
           {fullscreen && (
             <div className="fullscreen-controls">
               {fullscreenControl}
@@ -196,7 +217,7 @@ export function App() {
             </div>
           )}
           <SightView sceneRef={scene.sceneRef} ready={scene.ready && !scene.is2D} onEnabledChange={setScoped} />
-          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} coordinateUpdates={coordinateUpdates} />
+          <SceneReadout sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} is2D={scene.is2D} coordinateUpdates={coordinateUpdates} onWeatherSelection={selectWeather} />
           <MobileHUD sceneRef={scene.sceneRef} ready={scene.ready} terrainState={terrainState} scoped={scoped} mobile={mobile} coordinateUpdates={coordinateUpdates} />
           <button
             type="button"
@@ -224,9 +245,9 @@ export function App() {
           </button>
           <div id="development-content" hidden={!developmentOpen}>
           <nav className="panel-nav" aria-label="Map tools">
-            {(['options', 'diagnostics'] as const).map((item) => (
+            {(['options', 'credits', 'diagnostics'] as const).map((item) => (
               <button key={item} type="button" aria-pressed={panel === item} onClick={() => setPanel(item)}>
-                {item === 'options' ? 'Options' : 'Diagnostics'}
+                {item === 'options' ? 'Options' : item === 'credits' ? 'Credits' : 'Diagnostics'}
               </button>
             ))}
           </nav>
@@ -249,6 +270,7 @@ export function App() {
                 {scene.brightnessError && <p className="warning" role="alert">{scene.brightnessError}</p>}
               </section>
             )}
+            {panel === 'credits' && <Credits />}
             {panel === 'diagnostics' && (
               <section aria-labelledby="diagnostics-heading">
                 <h2 id="diagnostics-heading">Activity log</h2>

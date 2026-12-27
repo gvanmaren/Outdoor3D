@@ -7,10 +7,11 @@ import type Layer from '@arcgis/core/layers/Layer.js'
 import type { SceneViewGraphicHit } from '@arcgis/core/views/types.js'
 import { projectExecute, projectIsLoaded, projectLoad } from '@arcgis/core/geometry/operators/projectOperator.js'
 import type { TerrainState } from './useScene'
-import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
-import { PLACE_NAMES_LAYER_ID } from './placeNames'
+import { nearestObjectHit, nearestSurfacePoint, surfaceExclusions } from './surfaceHit'
 import { queryLiftDetails, useObjectSelection, type LiftDetails } from './useObjectSelection'
-import { emphasizeLiftLine } from './lifts'
+import { emphasizeLiftLine, liftStatusColor } from './lifts'
+import { liftStatusLabel } from './liftStatus'
+import type { WeatherSelection } from './weather'
 
 type PointerInfo = {
   latitude: number
@@ -29,13 +30,14 @@ type Props = {
   mobile: boolean
   is2D: boolean
   coordinateUpdates: boolean
+  onWeatherSelection: (selection: WeatherSelection) => void
 }
 
 const lv95 = new SpatialReference({ wkid: 2056 })
 const metres = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 0 })
 
-export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D, coordinateUpdates }: Props) {
-  const { selection, selectionError, shotRef, clearSelection, zoomToLift } = useObjectSelection(sceneRef, ready, scoped, mobile)
+export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is2D, coordinateUpdates, onWeatherSelection }: Props) {
+  const { selection, selectionError, shotRef, clearSelection, zoomToLift } = useObjectSelection(sceneRef, ready, scoped, mobile, onWeatherSelection)
   const objectSelected = selection !== null
   const cursor = useRef<{ x: number; y: number } | null>(null)
   const [pointerState, setPointer] = useState<PointerInfo | null>(null)
@@ -160,7 +162,7 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
       const requestRevision = revision
       picking = true
       try {
-        const result = await scene.hitTest(target, { excludeLabels: true, exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [] })
+        const result = await scene.hitTest(target, { excludeLabels: true, exclude: surfaceExclusions(scene.map) })
         if (!active || revision !== requestRevision) return
         setSurfaceError('')
         const object = nearestObjectHit(result)
@@ -247,14 +249,16 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
           <>
             <div className="lift-profile">
               <svg viewBox="0 0 240 90" role="img" aria-label={`Schematic elevation diagram: bottom ${metres.format(selection.lift.stats.bottom)} metres, top ${metres.format(selection.lift.stats.top)} metres`}>
-                <path d={`M8 65 L232 ${65 - Math.min(45, selection.lift.stats.gradient * 0.9)}`} stroke={selection.lift.color} strokeWidth="2.5" fill="none" />
-                <circle cx="8" cy="65" r="3" fill={selection.lift.color} />
-                <circle cx="232" cy={65 - Math.min(45, selection.lift.stats.gradient * 0.9)} r="3" fill={selection.lift.color} />
+                <path d={`M8 65 L232 ${65 - Math.min(45, selection.lift.stats.gradient * 0.9)}`} stroke={liftStatusColor(selection.lift.status)} strokeWidth="2.5" fill="none" />
+                <circle cx="8" cy="65" r="3" fill={liftStatusColor(selection.lift.status)} />
+                <circle cx="232" cy={65 - Math.min(45, selection.lift.stats.gradient * 0.9)} r="3" fill={liftStatusColor(selection.lift.status)} />
                 <text x="8" y="85">{metres.format(selection.lift.stats.bottom)} m</text>
                 <text x="232" y="14" textAnchor="end">{metres.format(selection.lift.stats.top)} m</text>
               </svg>
             </div>
             <dl className="attribute-grid">
+              <div><dt>Status</dt><dd>{liftStatusLabel(selection.lift.status)}</dd></div>
+              {selection.lift.openingHours && <div><dt>Opening hours</dt><dd>{selection.lift.openingHours}</dd></div>}
               <div><dt>Vertical</dt><dd>{metres.format(selection.lift.stats.vertical)} m</dd></div>
               {!selection.lift.railway && <>
                 <div><dt>Length</dt><dd>{metres.format(selection.lift.stats.length)} m</dd></div>
@@ -311,11 +315,16 @@ export function SceneReadout({ sceneRef, ready, terrainState, scoped, mobile, is
     {!mobile && !scoped && !selection && coordinateUpdates && liftHover && (
       <div className="lift-hover" role="tooltip" style={{
         left: Math.max(8, Math.min(liftHover.x + 14, (sceneRef.current?.clientWidth ?? 0) - 280)),
-        top: Math.max(8, Math.min(liftHover.y + 14, (sceneRef.current?.clientHeight ?? 0) - 96)),
+        top: Math.max(8, Math.min(liftHover.y + 14, (sceneRef.current?.clientHeight ?? 0) - 150)),
       }}>
         <strong>{liftHover.name}</strong>
         {liftHover.error ? <span className="readout-error">{liftHover.error}</span> :
-          liftHover.details ? <span>{metres.format(liftHover.details.stats.bottom)}–{metres.format(liftHover.details.stats.top)} m · estimated</span> :
+          liftHover.details ? (
+            <>
+              <span>{liftStatusLabel(liftHover.details.status)} · {metres.format(liftHover.details.stats.bottom)}–{metres.format(liftHover.details.stats.top)} m · estimated</span>
+              {liftHover.details.openingHours && <span>Hours: {liftHover.details.openingHours}</span>}
+            </>
+          ) :
             <span>Loading elevations…</span>}
       </div>
     )}

@@ -1,6 +1,8 @@
 import snapshot from './assets/lifts.json'
 import type Graphic from '@arcgis/core/Graphic.js'
 import SimpleLineSymbol from '@arcgis/core/symbols/SimpleLineSymbol.js'
+import type { LiftOperatingStatus } from './liftStatus'
+import { surfaceDistance } from './geography'
 
 const lineEmphasis = new WeakMap<Graphic, { symbol: SimpleLineSymbol; users: number }>()
 
@@ -56,13 +58,10 @@ export function liftStatistics(coords: [number, number][], heights: number[]): L
     throw new Error('Lift statistics require a valid route and terrain elevations.')
   }
   let length = 0
-  const radians = Math.PI / 180
   for (let i = 1; i < coords.length; i++) {
     const [lon, lat] = coords[i - 1]
     const [nextLon, nextLat] = coords[i]
-    const a = Math.sin((nextLat - lat) * radians / 2) ** 2 +
-      Math.cos(lat * radians) * Math.cos(nextLat * radians) * Math.sin((nextLon - lon) * radians / 2) ** 2
-    length += 6371008.8 * 2 * Math.asin(Math.sqrt(Math.min(1, a)))
+    length += surfaceDistance({ latitude: lat, longitude: lon }, { latitude: nextLat, longitude: nextLon })
   }
   if (length <= 0) throw new Error('Lift statistics require a nonzero route length.')
   const bottom = Math.min(...heights)
@@ -78,6 +77,12 @@ export const LIFT_FILTERS: { id: LiftFilter; label: string; color: string; kinds
   { id: 'drag_lift', label: 'Drag lifts', color: '#c9a8ff', kinds: ['drag_lift'] },
   { id: 'railway', label: 'Railways', color: '#4fd8b0', kinds: ['funicular', 'rack_railway'] },
 ]
+
+export function liftStatusColor(status: LiftOperatingStatus): string {
+  if (status === 'open') return '#32d583'
+  if (status === 'closed') return '#f04438'
+  return '#9aa4ae'
+}
 
 export function liftVisibility(distance: number, detailReady = false): { overview: boolean; detail: boolean } {
   return { overview: distance >= 400 || !detailReady, detail: distance < 750 }

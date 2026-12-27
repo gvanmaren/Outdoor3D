@@ -4,7 +4,7 @@ import Point from '@arcgis/core/geometry/Point.js'
 import Graphic from '@arcgis/core/Graphic.js'
 import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
 import type { SceneViewGraphicHit } from '@arcgis/core/views/types.js'
-import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
+import { nearestObjectHit, nearestSurfacePoint, selectableObjectHit } from './surfaceHit'
 
 test('uses the nearest building or tree intersection without adding ground elevation twice', () => {
   const ground = new Point({ longitude: 8.03, latitude: 46.62, z: 1000 })
@@ -74,4 +74,27 @@ test('picks a draped line tied with terrain even when the hit points are distinc
   assert.equal(nearestObjectHit({ ground, results: [line] }), line)
   assert.equal(nearestObjectHit({ ground, results: [{ ...line, distance: 300.1 }] }), null)
   assert.equal(nearestObjectHit({ ground, results: [{ ...line, mapPoint: null }] }), null)
+})
+
+test('selects a visible weather marker even when its ground anchor is slightly behind terrain', () => {
+  const layer = new GraphicsLayer({ id: 'outdoor3d-weather-stations' })
+  const ground = { mapPoint: new Point({ z: 1000 }), distance: 300 }
+  const marker: SceneViewGraphicHit = {
+    type: 'graphic', layer, graphic: new Graphic(), mapPoint: new Point({ z: 999 }), distance: 305,
+  }
+  assert.equal(nearestObjectHit({ ground, results: [marker] }), null)
+  assert.equal(selectableObjectHit({ ground, results: [marker] }), marker)
+})
+
+test('does not let a weather marker override a closer building', () => {
+  const weatherLayer = new GraphicsLayer({ id: 'outdoor3d-weather-places' })
+  const buildingLayer = new GraphicsLayer({ id: 'outdoor3d-buildings' })
+  const ground = { mapPoint: new Point({ z: 1000 }), distance: 300 }
+  const weather: SceneViewGraphicHit = {
+    type: 'graphic', layer: weatherLayer, graphic: new Graphic(), mapPoint: new Point({ z: 999 }), distance: 305,
+  }
+  const building: SceneViewGraphicHit = {
+    type: 'graphic', layer: buildingLayer, graphic: new Graphic(), mapPoint: new Point({ z: 1012 }), distance: 280,
+  }
+  assert.equal(selectableObjectHit({ ground, results: [weather, building] }), building)
 })

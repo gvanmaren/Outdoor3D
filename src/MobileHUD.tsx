@@ -1,8 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import * as reactiveUtils from '@arcgis/core/core/reactiveUtils.js'
 import type { TerrainState } from './useScene'
-import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
-import { PLACE_NAMES_LAYER_ID } from './placeNames'
+import { nearestObjectHit, nearestSurfacePoint, surfaceExclusions } from './surfaceHit'
 
 type HUDData = {
   heading: string
@@ -86,7 +85,7 @@ export function MobileHUD({ sceneRef, ready, terrainState, mobile, scoped, coord
         }
         const hits = await scene.hitTest(centerScreenPoint, {
           excludeLabels: true,
-          exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [],
+          exclude: surfaceExclusions(scene.map),
         })
         if (!active || revision !== requestRevision) return
         const point = nearestSurfacePoint([hits.ground, ...hits.results])

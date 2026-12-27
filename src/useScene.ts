@@ -106,15 +106,17 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     scene.popupDisabled = true
     sceneRef.current = scene
     const zoom = document.createElement('arcgis-zoom')
-    zoom.slot = 'top-left'
     const home = document.createElement('arcgis-home')
-    home.slot = 'top-left'
     const lighting = document.createElement('arcgis-expand')
-    lighting.slot = 'top-left'
     lighting.expandTooltip = 'Daylight and shadows'
     lighting.collapseTooltip = 'Close daylight and shadows'
     const daylight = document.createElement('arcgis-daylight')
     lighting.appendChild(daylight)
+    const navigationTools = document.createElement('div')
+    navigationTools.className = 'scene-navigation-tools'
+    navigationTools.setAttribute('role', 'group')
+    navigationTools.setAttribute('aria-label', 'Scene controls')
+    navigationTools.append(zoom, home, lighting)
     const compassGroup = document.createElement('div')
     compassGroup.className = 'scene-compass calcite-mode-dark'
     compassGroup.slot = 'bottom-right'
@@ -126,7 +128,7 @@ export function useScene(recordActivity: (message: string) => void, diagnosticMe
     const heading = document.createElement('span')
     heading.className = 'scene-compass-heading'
     compassGroup.append(compass, heading)
-    scene.append(zoom, home, lighting, compassGroup)
+    scene.append(navigationTools, compassGroup)
     const hillshade = new TileLayer({ url: WORLD_HILLSHADE })
     const relief = createImageryLayer(layerConfig.imagery, location.origin)
     relief.visible = visibilityRef.current.imagery

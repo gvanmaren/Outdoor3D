@@ -6,14 +6,16 @@ import FeatureLayerView from '@arcgis/core/views/layers/FeatureLayerView.js'
 import Multipoint from '@arcgis/core/geometry/Multipoint.js'
 import Polyline from '@arcgis/core/geometry/Polyline.js'
 import type Ground from '@arcgis/core/Ground.js'
-import { nearestObjectHit, nearestSurfacePoint } from './surfaceHit'
+import { nearestSurfacePoint, selectableObjectHit } from './surfaceHit'
 import { playShot } from './shotEffect'
 import { PLACE_NAMES_LAYER_ID } from './placeNames'
 import { emphasizeLiftLine, liftStatistics, LIFT_SECTIONS, LIFT_FILTERS, type LiftStatistics } from './lifts'
+import { getLiftDisplayName, getLiftOperatingStatus, getLiftOpeningHours, type LiftOperatingStatus } from './liftStatus'
 import { isNavigationAbort } from './navigation'
+import { WEATHER_PLACES_LAYER, WEATHER_STATIONS_LAYER, type WeatherSelection } from './weather'
 
 type Attribute = { name: string; label: string; value: string }
-export type LiftDetails = { stats: LiftStatistics; geometry: Polyline; color: string; railway: boolean }
+export type LiftDetails = { stats: LiftStatistics; geometry: Polyline; color: string; railway: boolean; status: LiftOperatingStatus; openingHours: string }
 type Selection = { title: string; attributes: Attribute[]; loading: boolean; error: string; lift?: LiftDetails }
 type Identity = { layer: Layer; objectId: number | string }
 
@@ -34,10 +36,12 @@ export async function queryLiftDetails(ground: Ground, id: string, signal: Abort
     }),
     color: LIFT_FILTERS.find(filter => filter.kinds.includes(section.kind))!.color,
     railway: section.kind === 'funicular' || section.kind === 'rack_railway',
+    status: getLiftOperatingStatus(section),
+    openingHours: getLiftOpeningHours(section),
   }
 }
 
-export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean, mobile: boolean) {
+export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | null>, ready: boolean, scoped: boolean, mobile: boolean, onWeatherSelection: (selection: WeatherSelection) => void) {
   const selected = useRef<Identity | null>(null)
   const shotRef = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -79,7 +83,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       try {
         const result = await scene.hitTest(point, { excludeLabels: true, exclude: scene.map?.findLayerById(PLACE_NAMES_LAYER_ID) ?? [] })
         if (!active || revision !== requestRevision) return
-        const hit = nearestObjectHit(result)
+        const hit = selectableObjectHit(result)
         const surface = nearestSurfacePoint([result.ground, ...result.results])
         if (!shotRef.current) throw new Error('The shot effect is unavailable.')
         await playShot(shotRef.current, point, surface !== null, signal)
@@ -90,6 +94,13 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         }
         const { graphic } = hit
         const layer = hit.layer
+        if (layer.id === WEATHER_PLACES_LAYER || layer.id === WEATHER_STATIONS_LAYER) {
+          const id: unknown = graphic.attributes?.weatherId
+          if (typeof id !== 'string') throw new Error('The selected weather location is unavailable.')
+          clear()
+          onWeatherSelection({ kind: layer.id === WEATHER_PLACES_LAYER ? 'place' : 'station', id })
+          return
+        }
         const isLift = layer.id.startsWith('outdoor3d-lift-')
         const objectId = isLift ? graphic.attributes?.OBJECTID : graphic.getObjectId()
         if (typeof objectId !== 'number' && typeof objectId !== 'string') {
@@ -104,9 +115,14 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
         const title = layer.title || 'Selected object'
         if (isLift) {
           if (layer.id.startsWith('outdoor3d-lift-overview-')) highlight = emphasizeLiftLine(graphic)
+          const section = LIFT_SECTIONS.find(item => item.id === String(objectId))
           const liftSelection: Selection = {
-            title: String(graphic.attributes.Name ?? title),
-            attributes: ['Name', 'Type'].map(name => ({ name, label: name, value: String(graphic.attributes[name] ?? '—') })),
+            title: section ? getLiftDisplayName(section) : String(graphic.attributes.Name ?? title),
+            attributes: ['Name', 'Type'].map(name => ({
+              name,
+              label: name,
+              value: name === 'Name' && section ? getLiftDisplayName(section) : String(graphic.attributes[name] ?? '—'),
+            })),
             loading: true,
             error: '',
           }
@@ -215,7 +231,7 @@ export function useObjectSelection(sceneRef: RefObject<HTMLArcgisSceneElement | 
       scene.removeEventListener('sight-fire', sightFire)
       document.removeEventListener('pointerdown', fire, true)
     }
-  }, [sceneRef, sceneRef.current, ready, mobile])
+  }, [sceneRef, sceneRef.current, ready, mobile, onWeatherSelection])
 
   async function zoomToLift() {
     const scene = sceneRef.current
